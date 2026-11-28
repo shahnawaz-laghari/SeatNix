@@ -4,17 +4,22 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../widgets/localized_text.dart';
 
+import '../services/active_journey.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_style.dart';
+import '../widgets/location_picker.dart';
 import '../services/departure_schedule.dart';
+import '../services/route_service.dart';
 import 'bus_seat_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
-import 'signin_screen.dart';
 
 const _cardCream = Color(0xFFFDF3E2);
 const _journeyBlue = Color(0xFF0B57A4);
 const _greetingPink = Color(0xFFB0475C);
+
+Color _greetingColor(BuildContext context) =>
+    isDarkMode(context) ? const Color(0xFFF48FB1) : _greetingPink;
 
 class _Journey {
   const _Journey({
@@ -32,29 +37,38 @@ class _Journey {
   final String date;
 }
 
-const _upcomingJourneys = [
-  _Journey(
-    title: 'Bus terminal 1',
-    from: 'FET',
-    to: 'Phatak',
-    time: '11 AM',
-    date: 'Sun, 1 Nov 2026',
-  ),
-  _Journey(
-    title: 'Bus terminal 2',
-    from: 'Hyderabad',
-    to: 'Jamshoro',
-    time: '2 PM',
-    date: 'Sun, 8 Nov 2026',
-  ),
-  _Journey(
-    title: 'Bus terminal 3',
-    from: 'FET',
-    to: 'Kotri',
-    time: '9 AM',
-    date: 'Sun, 15 Nov 2026',
-  ),
-];
+/// Sample journeys always shown a few days ahead of the current date.
+List<_Journey> _upcomingJourneys() {
+  final now = DateTime.now();
+  String dateIn(int days) {
+    final date = DateTime(now.year, now.month, now.day + days);
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
+  }
+
+  return [
+    _Journey(
+      title: 'Bus terminal 1',
+      from: 'FET',
+      to: 'Phatak',
+      time: '11 AM',
+      date: dateIn(1),
+    ),
+    _Journey(
+      title: 'Bus terminal 2',
+      from: 'Hyderabad',
+      to: 'Jamshoro',
+      time: '2 PM',
+      date: dateIn(2),
+    ),
+    _Journey(
+      title: 'Bus terminal 3',
+      from: 'FET',
+      to: 'Kotri',
+      time: '9 AM',
+      date: dateIn(3),
+    ),
+  ];
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.authService});
@@ -66,8 +80,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _fromController = TextEditingController();
-  final _toController = TextEditingController();
+  String? _fromLocation;
+  String? _toLocation;
   int _selectedDay = 0;
   DateTime? _otherDate;
   Uint8List? _avatarBytes;
@@ -88,23 +102,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _fromController.dispose();
-    _toController.dispose();
-    super.dispose();
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _comingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            tr('{feature} is coming soon.', {'feature': tr(feature)}),
-          ),
-        ),
-      );
+    _showMessage(tr('{feature} is coming soon.', {'feature': tr(feature)}));
   }
 
   DateTime get _selectedTravelDate {
@@ -187,43 +192,160 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openSeatSelection() {
-    final from = _fromController.text.trim();
-    final to = _toController.text.trim();
-    if (from.isEmpty || to.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Please enter your boarding point and destination.'),
-          ),
-        );
-      return;
-    }
+    final from = _fromLocation ?? '';
+    final to = _toLocation ?? '';
     final day = _selectedTravelDate;
-    if (departuresFor(day, DateTime.now()).isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No more buses today. Please choose Tomorrow or Other.',
-            ),
-          ),
-        );
+    final now = DateTime.now();
+    final route = findRoute(from, to);
+
+    // Validate at the search boundary so unsupported or identical routes never
+    // reach the seat/payment flow.
+    final routeError = routeValidationError(from, to);
+    if (routeError != null) {
+      final destinations = destinationsFrom(from);
+      final detail = destinations.isNotEmpty
+          ? tr('Buses from {from} also go to {cities}.', {
+              'from': from,
+              'cities': destinations.take(4).join(', '),
+            })
+          : tr('No scheduled service from {from}.', {'from': from});
+      _showServiceNotice(
+        title: tr(routeError, {'from': from, 'to': to}),
+        detail: detail,
+      );
       return;
     }
+
+    // Three demo routes are temporarily paused; tell the user exactly when
+    // service returns instead of silently treating them as unavailable.
+    if (route?.suspended == true && !hasServiceNow(from, to, now: now)) {
+      final next = nextServiceFor(from, to, fromDate: day, now: now);
+      _showServiceNotice(
+        title: tr('No service available right now'),
+        detail: next != null
+            ? tr('Service resumes: {date} at {time}', {
+                'date': formatServiceDate(next.date),
+                'time': formatDepartureTime(next.time),
+              })
+            : tr('No scheduled service'),
+        next: next,
+      );
+      return;
+    }
+
+    if (departuresFor(day, now, route: route).isEmpty) {
+      final next = nextServiceFor(from, to, fromDate: day, now: now);
+      _showServiceNotice(
+        title: tr('No buses on this date'),
+        detail: next != null
+            ? tr('Next service: {date} at {time}', {
+                'date': formatServiceDate(next.date),
+                'time': formatDepartureTime(next.time),
+              })
+            : tr('No scheduled service'),
+        next: next,
+      );
+      return;
+    }
+    _openSeatScreenForDate(day);
+  }
+
+  void _openSeatScreenForDate(DateTime day) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            BusSeatScreen(from: from, to: to, travelDate: _selectedTravelDate),
+        builder: (_) => BusSeatScreen(
+          from: _fromLocation ?? '',
+          to: _toLocation ?? '',
+          travelDate: day,
+        ),
       ),
     );
   }
 
+  Future<void> _showServiceNotice({
+    required String title,
+    required String detail,
+    NextService? next,
+  }) async {
+    final viewNext = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: cardBackground(dialogContext),
+        title: Row(
+          children: [
+            Icon(
+              Icons.directions_bus_outlined,
+              color: accentColor(dialogContext),
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: primaryText(dialogContext),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          detail,
+          style: TextStyle(
+            color: mutedText(dialogContext),
+            fontSize: 14,
+            height: 1.4,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Close')),
+          ),
+          if (next != null)
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr('View next service')),
+            ),
+        ],
+      ),
+    );
+
+    if (viewNext != true || next == null || !mounted) return;
+    setState(() {
+      _otherDate = next.date;
+      _selectedDay = 2;
+    });
+    _openSeatScreenForDate(next.date);
+  }
+
+  void _setFrom(String? value) {
+    setState(() => _fromLocation = value);
+    _syncActiveRoute();
+  }
+
+  void _setTo(String? value) {
+    setState(() => _toLocation = value);
+    _syncActiveRoute();
+  }
+
+  void _syncActiveRoute() {
+    final from = _fromLocation;
+    final to = _toLocation;
+    if (from != null && to != null && from.isNotEmpty && to.isNotEmpty) {
+      selectActiveRoute(from, to);
+    }
+  }
+
   void _swapLocations() {
-    final from = _fromController.text;
-    _fromController.text = _toController.text;
-    _toController.text = from;
+    setState(() {
+      final from = _fromLocation;
+      _fromLocation = _toLocation;
+      _toLocation = from;
+    });
+    _syncActiveRoute();
   }
 
   String _initials(String name) {
@@ -246,70 +368,56 @@ class _HomeScreenState extends State<HomeScreen> {
         .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
   }
 
-  Future<void> _logout() async {
-    try {
-      await widget.authService.logout();
-      if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) => SignInScreen(authService: widget.authService),
-        ),
-        (route) => false,
-      );
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      showAuthError(context, e.message);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = AppwriteAuthService.cachedUser;
     final name = user?.name ?? 'there';
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: isDarkMode(context)
-                ? const [Color(0xFF1A1E20), Color(0xFF121416)]
-                : const [Color(0xFFFBE7EB), Color(0xFFF6F4F7)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-                  children: [
-                    _buildHeader(name, _avatarBytes),
-                    const SizedBox(height: 24),
-                    _buildSearchCard(),
-                    const SizedBox(height: 28),
-                    Center(
-                      child: Text(
-                        'Upcoming Journey',
-                        style: TextStyle(
+      backgroundColor: screenBackground(context),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                children: [
+                  _buildHeader(name, _avatarBytes),
+                  const SizedBox(height: 24),
+                  _buildSearchCard(),
+                  const SizedBox(height: 28),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.event_note_rounded,
+                          size: 19,
                           color: primaryText(context),
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Upcoming Journey',
+                          style: TextStyle(
+                            color: primaryText(context),
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 14),
-                    for (final journey in _upcomingJourneys)
-                      _JourneyCard(
-                        journey: journey,
-                        onTap: () => _comingSoon('Journey details'),
-                      ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final journey in _upcomingJourneys())
+                    _JourneyCard(
+                      journey: journey,
+                      onTap: () => _comingSoon('Journey details'),
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -363,46 +471,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(
                   color: primaryText(context),
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 'Where do you want to go?',
-                style: TextStyle(color: _greetingPink, fontSize: 13),
+                style: TextStyle(color: _greetingColor(context), fontSize: 13),
               ),
             ],
           ),
         ),
         Material(
-          color: cardBackground(context),
+          color: subtleFill(context),
           shape: const CircleBorder(),
-          elevation: 1,
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: _openNotifications,
             child: SizedBox(
-              width: 48,
-              height: 48,
+              width: 44,
+              height: 44,
               child: Icon(
                 Icons.notifications_none_rounded,
                 color: primaryText(context),
               ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Material(
-          color: cardBackground(context),
-          shape: const CircleBorder(),
-          elevation: 1,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: _logout,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: Icon(Icons.logout_rounded, color: const Color(0xFFE23B3B)),
             ),
           ),
         ),
@@ -415,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: accentColor(context),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         children: [
@@ -423,21 +515,24 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Column(
                 children: [
-                  _LocationField(
-                    controller: _fromController,
+                  _LocationDropdown(
+                    value: _fromLocation,
                     hint: 'Boarding from',
                     icon: Icons.radio_button_checked,
+                    onChanged: _setFrom,
                   ),
                   const SizedBox(height: 8),
-                  _LocationField(
-                    controller: _toController,
+                  _LocationDropdown(
+                    value: _toLocation,
                     hint: 'To destination',
                     icon: Icons.location_on_outlined,
+                    onChanged: _setTo,
                   ),
                 ],
               ),
-              Positioned(
-                right: 12,
+              Positioned.directional(
+                textDirection: Directionality.of(context),
+                end: 12,
                 top: 38,
                 child: Material(
                   color: authTextColor,
@@ -501,14 +596,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 disabledForegroundColor: Colors.black.withValues(alpha: 0.6),
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              child: const Text('Find Buses'),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.search_rounded, size: 20),
+                  SizedBox(width: 8),
+                  Text('Find Buses'),
+                ],
+              ),
             ),
           ),
         ],
@@ -517,44 +619,68 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _LocationField extends StatelessWidget {
-  const _LocationField({
-    required this.controller,
+class _LocationDropdown extends StatelessWidget {
+  const _LocationDropdown({
+    required this.value,
     required this.hint,
     required this.icon,
+    required this.onChanged,
   });
 
-  final TextEditingController controller;
+  final String? value;
   final String hint;
   final IconData icon;
+  final ValueChanged<String?> onChanged;
+
+  Future<void> _pickLocation(BuildContext context) async {
+    final picked = await showLocationPicker(
+      context: context,
+      title: hint,
+      selected: value,
+    );
+    if (picked != null) onChanged(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      decoration: BoxDecoration(
-        color: _cardCream,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: TextField(
-        controller: controller,
-        textAlignVertical: TextAlignVertical.center,
-        style: const TextStyle(
-          color: authTextColor,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
-        decoration: InputDecoration(
-          hintText: tr(hint),
-          hintStyle: const TextStyle(color: authMutedColor, fontSize: 15),
-          prefixIcon: Icon(icon, color: authTextColor, size: 20),
-          prefixIconConstraints: const BoxConstraints(
-            minWidth: 48,
-            minHeight: 56,
+    final selected = value;
+    return Material(
+      color: _cardCream,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _pickLocation(context),
+        child: SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(icon, color: authTextColor, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    selected == null ? tr(hint) : tr(selected),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected == null ? authMutedColor : authTextColor,
+                      fontSize: 15,
+                      fontWeight: selected == null
+                          ? FontWeight.w400
+                          : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: authTextColor,
+                  size: 20,
+                ),
+              ],
+            ),
           ),
-          border: InputBorder.none,
-          isCollapsed: false,
-          contentPadding: const EdgeInsets.symmetric(vertical: 0),
         ),
       ),
     );
@@ -597,12 +723,16 @@ class _DayChip extends StatelessWidget {
                 Icon(icon, size: 16, color: foreground),
                 const SizedBox(width: 6),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -633,15 +763,16 @@ class _JourneyCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           color: cardBackground(context),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(appCardRadius),
           border: Border.fromBorderSide(appCardBorder(context)),
-          boxShadow: appCardShadow(context),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: IntrinsicHeight(
             child: Row(
+              // Keep the price panel on the same physical side in both locales.
+              textDirection: TextDirection.ltr,
               children: [
                 Expanded(
                   child: Padding(
@@ -654,15 +785,31 @@ class _JourneyCard extends StatelessWidget {
                           style: TextStyle(
                             color: primaryText(context),
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
                             SizedBox(
-                              width: 44,
-                              child: Text('From', style: labelStyle),
+                              width: 72,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.radio_button_checked,
+                                    size: 12,
+                                    color: accentColor(context),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'From',
+                                      style: labelStyle,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             Expanded(
                               child: Text(journey.from, style: valueStyle),
@@ -673,8 +820,24 @@ class _JourneyCard extends StatelessWidget {
                         Row(
                           children: [
                             SizedBox(
-                              width: 44,
-                              child: Text('To', style: labelStyle),
+                              width: 72,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_on_outlined,
+                                    size: 13,
+                                    color: accentColor(context),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'To',
+                                      style: labelStyle,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             Expanded(
                               child: Text(journey.to, style: valueStyle),
@@ -695,6 +858,12 @@ class _JourneyCard extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
+                        color: Colors.white70,
+                      ),
+                      const SizedBox(height: 2),
                       const Text(
                         'departure time',
                         textAlign: TextAlign.center,

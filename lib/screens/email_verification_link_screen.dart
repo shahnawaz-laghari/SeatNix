@@ -65,6 +65,20 @@ class _EmailVerificationLinkScreenState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: accentColor(context).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(appCardRadius),
+              ),
+              child: Icon(
+                Icons.mark_email_read_outlined,
+                color: accentColor(context),
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 20),
             CircularProgressIndicator(color: accentColor(context)),
             const SizedBox(height: 20),
             Text(

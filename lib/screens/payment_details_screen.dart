@@ -28,10 +28,15 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
   }
 
   Future<void> _load() async {
-    final userId = AppwriteAuthService.cachedUser?.id;
-    final lastPayment = userId == null
-        ? null
-        : await TripStore.loadLastPayment(userId);
+    Trip? lastPayment;
+    try {
+      final userId = AppwriteAuthService.cachedUser?.id;
+      if (userId != null) {
+        lastPayment = await TripStore.loadLastPayment(userId);
+      }
+    } catch (_) {
+      lastPayment = null;
+    }
     if (!mounted) return;
     setState(() {
       _lastPayment = lastPayment;
@@ -166,8 +171,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                         'Payment method details',
                         style: TextStyle(
                           color: primaryText(sheetContext),
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -191,12 +196,8 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0B57A4), Color(0xFF123B70)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
+                      color: const Color(0xFF0B57A4),
+                      borderRadius: BorderRadius.circular(appCardRadius),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +257,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: _paymentBlue,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(appCardRadius),
                     ),
                     child: Row(
                       children: [
@@ -271,7 +272,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -312,7 +313,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label.toUpperCase(),
+          tr(label).toUpperCase(),
           style: const TextStyle(color: Colors.white70, fontSize: 10),
         ),
         const SizedBox(height: 4),
@@ -360,22 +361,19 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           style: TextStyle(
             color: primaryText(context),
             fontSize: 16,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 12),
         Material(
           color: _paymentBlue,
-          elevation: 3,
-          shadowColor: isDarkMode(context)
-              ? accentColor(context).withValues(alpha: 0.22)
-              : Colors.black.withValues(alpha: 0.22),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(appCardRadius),
             side: appCardBorder(context),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(appCardRadius),
             onTap: () => _showPaymentMethodDetails(last),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -392,7 +390,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 17,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -430,7 +428,7 @@ class _PaymentDetailsScreenState extends State<PaymentDetailsScreen> {
           style: TextStyle(
             color: primaryText(context),
             fontSize: 16,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 8),

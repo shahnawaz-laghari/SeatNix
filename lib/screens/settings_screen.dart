@@ -89,43 +89,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  String _themeLabel(ThemeMode mode) {
-    return switch (mode) {
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
-      ThemeMode.system => 'System',
-    };
-  }
-
-  Future<void> _chooseTheme() async {
-    final selected = await showDialog<ThemeMode>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text(tr('Choose theme')),
-        children: [
-          for (final mode in ThemeMode.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(mode),
-              child: Row(
-                children: [
-                  Icon(
-                    mode == themeController.value
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: accentColor(context),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(_themeLabel(mode)),
-                ],
-              ),
-            ),
-        ],
-      ),
+  Future<void> _setDarkMode(bool value) {
+    return themeController.setThemeMode(
+      value ? ThemeMode.dark : ThemeMode.light,
     );
-    if (selected == null || selected == themeController.value) return;
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    await themeController.setThemeMode(selected);
   }
 
   Future<void> _chooseLanguage() async {
@@ -170,14 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: screenBackground(context),
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            directionalBackIcon(context),
-            textDirection: TextDirection.ltr,
-            color: primaryText(context),
-          ),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+        automaticallyImplyLeading: false,
         title: Text(
           'Settings',
           style: TextStyle(
@@ -191,28 +151,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
         children: [
-          const _SectionTitle('Notifications'),
+          const _SectionTitle(
+            'Notifications',
+            icon: Icons.notifications_active_outlined,
+          ),
           _SwitchRow(
             title: 'Push notifications',
             subtitle: 'Trip updates and seat alerts',
+            icon: Icons.notifications_none_rounded,
             value: _pushNotifications,
             onChanged: _setPush,
           ),
           _SwitchRow(
             title: 'Email notifications',
             subtitle: 'Booking receipts and news',
+            icon: Icons.mail_outline_rounded,
             value: _emailNotifications,
             onChanged: _setEmail,
           ),
-          const _SectionTitle('Privacy'),
+          const _SectionTitle('Privacy', icon: Icons.shield_outlined),
           _SwitchRow(
             title: 'Show phone number',
             subtitle: 'Let drivers see your phone number',
+            icon: Icons.phone_iphone_rounded,
             value: _showPhone,
             onChanged: _setShowPhone,
           ),
           _NavRow(
             title: 'Change password',
+            icon: Icons.lock_reset_rounded,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) =>
@@ -220,27 +187,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const _SectionTitle('Appearance'),
-          _NavRow(
-            title: 'Theme',
-            trailingText: _themeLabel(themeController.value),
-            onTap: _chooseTheme,
+          const _SectionTitle('Appearance', icon: Icons.palette_outlined),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: themeController,
+            builder: (context, mode, _) {
+              final dark =
+                  mode == ThemeMode.dark ||
+                  (mode == ThemeMode.system &&
+                      MediaQuery.platformBrightnessOf(context) ==
+                          Brightness.dark);
+              return _SwitchRow(
+                title: tr(dark ? 'Dark mode' : 'Light mode'),
+                subtitle: tr(
+                  dark
+                      ? 'Dark theme is currently applied'
+                      : 'Light theme is currently applied',
+                ),
+                icon: dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                value: dark,
+                onChanged: _setDarkMode,
+              );
+            },
           ),
-          const _SectionTitle('Support'),
+          const _SectionTitle('Support', icon: Icons.support_agent_rounded),
           _NavRow(
             title: 'Customer service',
+            icon: Icons.headset_mic_outlined,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const CustomerServiceScreen()),
             ),
           ),
-          const _SectionTitle('General'),
+          const _SectionTitle('General', icon: Icons.tune_rounded),
           _NavRow(
             title: 'Language',
+            icon: Icons.translate_rounded,
             trailingText: isUrdu ? 'اردو' : 'English',
             onTap: _chooseLanguage,
           ),
           _NavRow(
             title: 'Privacy policy',
+            icon: Icons.privacy_tip_outlined,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const LegalDocumentScreen(
@@ -252,6 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _NavRow(
             title: 'Terms of service',
+            icon: Icons.description_outlined,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const LegalDocumentScreen(
@@ -261,14 +248,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const _SectionTitle('About'),
+          const _SectionTitle('About', icon: Icons.info_outline_rounded),
           _NavRow(
             title: 'About SeatNix',
+            icon: Icons.groups_outlined,
             trailingText: 'Team & story',
             onTap: () => showAboutSheet(context, version: _version),
           ),
           _NavRow(
             title: 'App version',
+            icon: Icons.verified_outlined,
             trailingText: _version,
             onTap: _showAbout,
           ),
@@ -279,22 +268,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+  const _SectionTitle(this.title, {required this.icon});
 
   final String title;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 24, bottom: 8),
-      child: Text(
-        tr(title).toUpperCase(),
-        style: TextStyle(
-          color: accentColor(context),
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: accentColor(context)),
+          const SizedBox(width: 7),
+          Text(
+            tr(title).toUpperCase(),
+            style: TextStyle(
+              color: accentColor(context),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsIcon extends StatelessWidget {
+  const _SettingsIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accentColor(context);
+    const size = 40.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: animation,
+          child: FadeTransition(opacity: animation, child: child),
         ),
+        child: Icon(icon, key: ValueKey(icon), size: size * 0.5, color: tint),
       ),
     );
   }
@@ -304,12 +328,14 @@ class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
     required this.title,
     required this.subtitle,
+    required this.icon,
     required this.value,
     required this.onChanged,
   });
 
   final String title;
   final String subtitle;
+  final IconData icon;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -321,6 +347,7 @@ class _SwitchRow extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           activeThumbColor: Colors.white,
           activeTrackColor: accentColor(context),
+          secondary: _SettingsIcon(icon: icon),
           title: Text(
             title,
             style: TextStyle(
@@ -343,9 +370,15 @@ class _SwitchRow extends StatelessWidget {
 }
 
 class _NavRow extends StatelessWidget {
-  const _NavRow({required this.title, this.trailingText, this.onTap});
+  const _NavRow({
+    required this.title,
+    required this.icon,
+    this.trailingText,
+    this.onTap,
+  });
 
   final String title;
+  final IconData icon;
   final String? trailingText;
   final VoidCallback? onTap;
 
@@ -356,9 +389,11 @@ class _NavRow extends StatelessWidget {
         InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
+                _SettingsIcon(icon: icon),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,

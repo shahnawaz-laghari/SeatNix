@@ -31,8 +31,13 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
   }
 
   Future<void> _load() async {
-    final userId = AppwriteAuthService.cachedUser?.id;
-    final trips = userId == null ? <Trip>[] : await TripStore.load(userId);
+    List<Trip> trips = const <Trip>[];
+    try {
+      final userId = AppwriteAuthService.cachedUser?.id;
+      if (userId != null) trips = await TripStore.load(userId);
+    } catch (_) {
+      trips = const <Trip>[];
+    }
     if (!mounted) return;
     setState(() => _trips = trips);
   }
@@ -158,11 +163,10 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
         color: selected
             ? accentColor(context).withValues(alpha: 0.12)
             : cardBackground(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(appCardRadius),
         border: selected
-            ? Border.all(color: accentColor(context), width: 2)
+            ? Border.all(color: accentColor(context), width: 1.4)
             : Border.fromBorderSide(appCardBorder(context)),
-        boxShadow: appCardShadow(context),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -176,6 +180,8 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
         onLongPress: () => _startSelection(trip),
         child: IntrinsicHeight(
           child: Row(
+            // Keep the price panel on the same physical side in both locales.
+            textDirection: TextDirection.ltr,
             children: [
               if (_selectionMode)
                 Padding(
@@ -198,25 +204,49 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
                         style: TextStyle(
                           color: primaryText(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        '${formatLongDate(trip.travelDate)}, '
-                        '${formatDepartureTime(trip.travelDate)}',
-                        style: TextStyle(
-                          color: mutedText(context),
-                          fontSize: 13,
-                        ),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 13,
+                            color: accentColor(context),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '${formatLongDate(trip.travelDate)}, '
+                              '${formatDepartureTime(trip.travelDate)}',
+                              style: TextStyle(
+                                color: mutedText(context),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        'Seat ${trip.seat}  •  ${trip.paymentMethod}',
-                        style: TextStyle(
-                          color: mutedText(context),
-                          fontSize: 13,
-                        ),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.event_seat_outlined,
+                            size: 13,
+                            color: accentColor(context),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Seat ${trip.seat}  •  ${trip.paymentMethod}',
+                              style: TextStyle(
+                                color: mutedText(context),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -229,6 +259,12 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    const Icon(
+                      Icons.payments_outlined,
+                      size: 15,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(height: 2),
                     const Text(
                       'Paid',
                       style: TextStyle(color: Colors.white70, fontSize: 11),
@@ -239,7 +275,7 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -270,14 +306,21 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
       return Center(
         child: Padding(
           padding: EdgeInsets.all(32),
-          child: Text(
-            'No trips yet. Your booked trips will appear here.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: mutedText(context),
-              fontSize: 15,
-              height: 1.4,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.history_rounded, size: 46, color: mutedText(context)),
+              const SizedBox(height: 12),
+              Text(
+                'No trips yet. Your booked trips will appear here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: mutedText(context),
+                  fontSize: 15,
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
       );

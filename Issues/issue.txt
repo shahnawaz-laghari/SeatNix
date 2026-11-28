@@ -1,0 +1,1 @@
+Splash Screen issue with logo's text when the Urdu language is selected in app's settings.

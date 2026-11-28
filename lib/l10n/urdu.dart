@@ -1,6 +1,43 @@
 /// Urdu translations. Keys are the English text used in the app.
 /// Placeholders such as {name} are filled in by `tr()`.
 const urduTranslations = <String, String>{
+  'This account is registered as a driver.':
+      'یہ اکاؤنٹ ڈرائیور کے طور پر رجسٹرڈ ہے۔',
+  'This account is registered as a passenger.':
+      'یہ اکاؤنٹ مسافر کے طور پر رجسٹرڈ ہے۔',
+  'This code was sent to a different email. Enter the address used for recovery.': 'یہ کوڈ دوسرے ای میل پر بھیجا گیا تھا۔ ریکوری کے لیے استعمال ہونے والا ای میل درج کریں۔',
+
+  // Detailed auth errors
+  'The password you entered is incorrect. Try again or reset it.':
+      'آپ کا پاس ورڈ غلط ہے۔ دوبارہ کوشش کریں یا پاس ورڈ ری سیٹ کریں۔',
+  'No account exists for this email. Create one first.':
+      'اس ای میل سے کوئی اکاؤنٹ نہیں۔ پہلے اکاؤنٹ بنائیں۔',
+  'No account was found for this email. Try a different email.':
+      'اس ای میل سے کوئی اکاؤنٹ نہیں ملا۔ دوسری ای میل آزمائیں۔',
+  'This phone number is already registered. Use another number.':
+      'یہ فون نمبر پہلے ہی رجسٹرڈ ہے۔ دوسرا نمبر استعمال کریں۔',
+  'That username is already taken. Choose another one.':
+      'یہ یوزر نیم پہلے ہی استعمال ہو رہا ہے۔ دوسرا منتخب کریں۔',
+  'An account with this email already exists. Sign in instead.':
+      'اس ای میل سے اکاؤنٹ پہلے ہی موجود ہے۔ سائن ان کریں۔',
+  'Enter a valid email address, like name@example.com.':
+      'درست ای میل درج کریں، جیسے name@example.com۔',
+  'Verify your email before signing in.':
+      'سائن ان کرنے سے پہلے اپنا ای میل تصدیق کریں۔',
+  'That code is invalid or has expired. Request a new one.':
+      'یہ کوڈ غلط یا ختم ہو چکا ہے۔ نیا کوڈ مانگیں۔',
+  'This account has been disabled. Please contact support.':
+      'یہ اکاؤنٹ غیر فعال ہے۔ براہ کرم سپورٹ سے رابطہ کریں۔',
+  'Too many attempts. Wait a few minutes before trying again.':
+      'بہت زیادہ کوششیں ہوئیں۔ چند منٹ انتظار کر کے دوبارہ کوشش کریں۔',
+  'Your password must include at least one number.':
+      'آپ کے پاس ورڈ میں کم از کم ایک ہندسہ ہونا چاہیے۔',
+  'Your password must include an uppercase letter.':
+      'آپ کے پاس ورڈ میں ایک بڑا حرف ہونا چاہیے۔',
+  'Your password must include a special character.':
+      'آپ کے پاس ورڈ میں ایک خصوصی حرف ہونا چاہیے۔',
+  'Your password does not meet the requirements. Use at least 8 characters with letters and numbers.': 'آپ کا پاس ورڈ تقاضوں پر پورا نہیں اترتا۔ کم از کم 8 حروف، حروف اور ہندسے استعمال کریں۔',
+
   // Auth errors
   'The email or password you entered is incorrect.':
       'آپ کا ای میل یا پاس ورڈ غلط ہے۔',
@@ -33,6 +70,27 @@ const urduTranslations = <String, String>{
   'Update password': 'پاس ورڈ اپ ڈیٹ کریں',
   'Confirm new password': 'نئے پاس ورڈ کی تصدیق',
   'Password changed successfully.': 'پاس ورڈ کامیابی سے تبدیل ہو گیا۔',
+  // Profile
+  'My Profile': 'میرا پروفائل',
+  'Account details': 'اکاؤنٹ کی تفصیلات',
+  'More': 'مزید',
+  'Change': 'تبدیل کریں',
+  'Hidden': 'چھپا ہوا',
+  'Email verified': 'ای میل تصدیق شدہ',
+  'Hide phone number': 'فون نمبر چھپائیں',
+
+  // Legal documents
+  'PRIVACY & DATA': 'رازداری اور ڈیٹا',
+  'TERMS OF USE': 'استعمال کی شرائط',
+  'How SeatNix handles your account, booking and payment information.':
+      'SeatNix آپ کے اکاؤنٹ، بکنگ اور ادائیگی کی معلومات کو کیسے سنبھالتا ہے۔',
+  'The rules that apply when you use SeatNix to plan and book trips.':
+      'SeatNix کا استعمال کرتے ہوئے سفر کی منصوبہ بندی اور بکنگ پر لاگو اصول۔',
+  'Last updated: {date}': 'آخری اپ ڈیٹ: {date}',
+  '{count} sections': '{count} سیکشن',
+  'In this document': 'اس دستاویز میں',
+  'Need help?': 'مدد چاہیے؟',
+  'Our support team is here for you.': 'ہماری سپورٹ ٹیم آپ کے لیے حاضر ہے۔',
   'Information we collect': 'ہم جو معلومات جمع کرتے ہیں',
   'We collect the name, email address and phone number you provide when you create an account, plus the travel routes, seats and payment summaries associated with your bookings.': 'جب آپ اکاؤنٹ بناتے ہیں تو ہم آپ کا نام، ای میل اور فون نمبر جمع کرتے ہیں، ساتھ ہی آپ کی بکنگ سے منسلک راستے، سیٹیں اور ادائیگی کا خلاصہ بھی محفوظ ہوتا ہے۔',
   'How we use your information': 'ہم آپ کی معلومات کیسے استعمال کرتے ہیں',
@@ -118,6 +176,8 @@ const urduTranslations = <String, String>{
       'یوزر نیم کم از کم 3 حروف کا ہونا چاہیے',
   'Use only letters, numbers and underscores':
       'صرف حروف، ہندسے اور انڈرسکور استعمال کریں',
+  'Use only letters, numbers, spaces and underscores':
+      'صرف حروف، ہندسے، جگہ اور انڈرسکور استعمال کریں',
   'Please enter your phone number': 'براہ کرم اپنا فون نمبر درج کریں',
   'Please enter a valid phone number': 'براہ کرم درست فون نمبر درج کریں',
   'Create a password': 'پاس ورڈ بنائیں',
@@ -157,6 +217,10 @@ const urduTranslations = <String, String>{
   'System': 'سسٹم',
   'Light': 'لائٹ',
   'Dark': 'ڈارک',
+  'Dark mode': 'ڈارک موڈ',
+  'Light mode': 'لائٹ موڈ',
+  'Dark theme is currently applied': 'فی الحال ڈارک تھیم لاگو ہے',
+  'Light theme is currently applied': 'فی الحال لائٹ تھیم لاگو ہے',
 
   // Forgot password, OTP and new password
   'Enter the email linked to your account and we will send you a code to reset your password.': 'اپنے اکاؤنٹ سے منسلک ای میل درج کریں، ہم پاس ورڈ ری سیٹ کرنے کا کوڈ بھیجیں گے۔',
@@ -196,6 +260,22 @@ const urduTranslations = <String, String>{
   'Proceed Further': 'آگے بڑھیں',
   'Please enter your boarding point and destination.':
       'براہ کرم روانگی اور منزل درج کریں۔',
+  'Boarding point and destination must be different.':
+      'روانگی کی جگہ اور منزل مختلف ہونے چاہئیں۔',
+  'Boarding and destination cannot be the same.':
+      'روانگی کی جگہ اور منزل ایک ہی نہیں ہو سکتی۔',
+  'Please select your boarding point and destination.':
+      'براہ کرم روانگی کی جگہ اور منزل منتخب کریں۔',
+  'No service available from {from} to {to}. Choose another route.':
+      '{from} سے {to} کے لیے کوئی سروس دستیاب نہیں۔ دوسرا راستہ منتخب کریں۔',
+  'No departures available for this date.':
+      'اس تاریخ کے لیے کوئی روانگی دستیاب نہیں۔',
+  'Route unavailable': 'راستہ دستیاب نہیں',
+  'Back to search': 'تلاش پر واپس جائیں',
+  'Selected: {seats}': 'منتخب: {seats}',
+  'Select seats': 'سیٹیں منتخب کریں',
+  'Continue ({count})': 'جاری رکھیں ({count})',
+  'Ticket (Rs {price} each)': 'ٹکٹ (ہر ایک Rs {price})',
   'No more buses today. Please choose Tomorrow or Other.':
       'آج کے لیے مزید بسیں نہیں ہیں۔ براہ کرم کل یا دیگر منتخب کریں۔',
   'Bus terminal 1': 'بس ٹرمینل 1',
@@ -361,4 +441,89 @@ const urduTranslations = <String, String>{
   'Type your message': 'اپنا پیغام لکھیں',
   'Hi! Welcome to SeatNix support. How can we help you today?':
       'خوش آمدید! ہم آج آپ کی کیسے مدد کر سکتے ہیں؟',
+
+  // Location picker
+  'Search city': 'شہر تلاش کریں',
+  'Choose a city in Sindh': 'سندھ کا شہر منتخب کریں',
+  'No cities found': 'کوئی شہر نہیں ملا',
+  'Try a different search': 'دوسری تلاش کوشش کریں',
+
+  // Driver accounts
+  'Edit driver profile': 'ڈرائیور پروفائل میں ترمیم کریں',
+  'Your full name': 'آپ کا مکمل نام',
+  'Passenger': 'مسافر',
+  'Driver sign in': 'ڈرائیور سائن ان',
+  'Driver registration': 'ڈرائیور رجسٹریشن',
+  'Driver dashboard': 'ڈرائیور ڈیش بورڈ',
+  'Driver account': 'ڈرائیور اکاؤنٹ',
+  'Your bus details': 'آپ کی بس کی تفصیلات',
+  'License no': 'لائسنس نمبر',
+  'No trip assigned yet': 'ابھی کوئی سفر تفویض نہیں ہوا',
+  'Open live route': 'لائیو راستہ کھولیں',
+  'Please enter your license number': 'براہ کرم لائسنس نمبر درج کریں',
+  'Please enter your bus number plate': 'براہ کرم بس کا نمبر پلیٹ درج کریں',
+  'Please enter your bus model': 'براہ کرم بس کا ماڈل درج کریں',
+
+  // Notification selection
+  'Select notifications': 'نوٹیفکیشن منتخب کریں',
+  'No notifications to select.': 'منتخب کرنے کے لیے کوئی نوٹیفکیشن نہیں۔',
+  '{count} notifications deleted.': '{count} نوٹیفکیشن حذف ہو گئے۔',
+
+  // Bottom navigation and map
+  'Home': 'ہوم',
+  'Map': 'نقشہ',
+  'Live': 'لائیو',
+  'Live route': 'لائیو راستہ',
+  'Bus location': 'بس کی موجودہ جگہ',
+  'Live location is simulated': 'لائیو مقام صرف نمونہ کے لیے ہے',
+  'Current location': 'موجودہ مقام',
+  'Arriving in': 'پہنچنے میں',
+  'En route': 'سفر جاری ہے',
+  'Arrived': 'پہنچ گئے',
+  'Arrival': 'آمد',
+
+  // Service availability
+  'No service available right now': 'ابھی کوئی سروس دستیاب نہیں',
+  'Service resumes: {date} at {time}': 'سروس دوبارہ شروع: {date} کو {time} بجے',
+  'No buses on this date': 'اس تاریخ پر کوئی بس نہیں',
+  'Next service: {date} at {time}': 'اگلی سروس: {date} کو {time} بجے',
+  'View next service': 'اگلی سروس دیکھیں',
+  'No scheduled service': 'کوئی شیڈول سروس نہیں',
+  'No scheduled service from {from}.': '{from} سے کوئی شیڈول سروس نہیں۔',
+  'Buses from {from} also go to {cities}.':
+      '{from} سے بس ان جگہوں پر بھی جاتی ہے: {cities}۔',
+
+  // Bus assignment
+  'Bus details': 'بس کی تفصیلات',
+  'Sample bus details': 'نمونہ بس کی تفصیلات',
+  'Bus model': 'بس کا ماڈل',
+  'Number plate': 'نمبر پلیٹ',
+  'Driver': 'ڈرائیور',
+  'Sample': 'نمونہ',
+
+  // Cities of Sindh
+  'Badin': 'بدین',
+  'Dadu': 'دادو',
+  'Ghotki': 'گھوٹکی',
+  'Hyderabad': 'حیدرآباد',
+  'Jacobabad': 'جیکب آباد',
+  'Jamshoro': 'جمشورو',
+  'Karachi': 'کراچی',
+  'Kashmore': 'کشمور',
+  'Kotri': 'کوٹری',
+  'Larkana': 'لاڑکانہ',
+  'Matiari': 'مٹیاری',
+  'Mithi': 'مٹھی',
+  'Mirpurkhas': 'میرپورخاص',
+  'Nooriabad': 'نوری آباد',
+  'Phatak': 'پھٹک',
+  'Qambar': 'قمبر',
+  'Sanghar': 'سانگھڑ',
+  'Shaheed Benazirabad': 'شہید بینظیر آباد',
+  'Shikarpur': 'شکارپور',
+  'Sukkur': 'سکھر',
+  'Tando Allahyar': 'ٹنڈو اللہ یار',
+  'Tando Muhammad Khan': 'ٹنڈو محمد خان',
+  'Thatta': 'ٹھٹھہ',
+  'Umerkot': 'عمرکوٹ',
 };

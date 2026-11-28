@@ -98,8 +98,8 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen> {
                       'Setup new password',
                       style: TextStyle(
                         color: primaryText(context),
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     SizedBox(height: 8),
@@ -193,7 +193,14 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen> {
                                 color: primaryText(context),
                               ),
                             )
-                          : Text('Update Password'),
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.lock_reset_rounded, size: 20),
+                                SizedBox(width: 8),
+                                Text('Update Password'),
+                              ],
+                            ),
                     ),
                     SizedBox(height: 16),
                   ],

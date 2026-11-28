@@ -26,13 +26,45 @@ class TripStore {
     } on AppwriteException {
       return localTrips;
     }
+    final localByReference = {
+      for (final trip in localTrips) trip.reference: trip,
+    };
     final byReference = <String, Trip>{
       for (final trip in localTrips) trip.reference: trip,
-      for (final trip in remoteTrips) trip.reference: trip,
+      for (final trip in remoteTrips)
+        trip.reference: _mergeBusDetails(
+          trip,
+          localByReference[trip.reference],
+        ),
     };
     final trips = byReference.values.toList()
-      ..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+      ..sort((a, b) {
+        final byDate = b.paidAt.compareTo(a.paidAt);
+        return byDate != 0 ? byDate : b.reference.compareTo(a.reference);
+      });
     return trips;
+  }
+
+  /// Bus details are stored only on this device, so keep them when a remote
+  /// copy of the same trip arrives without them.
+  static Trip _mergeBusDetails(Trip remote, Trip? local) {
+    if (local == null || remote.busModel != null || local.busModel == null) {
+      return remote;
+    }
+    return Trip(
+      reference: remote.reference,
+      from: remote.from,
+      to: remote.to,
+      seat: remote.seat,
+      travelDate: remote.travelDate,
+      total: remote.total,
+      paymentMethod: remote.paymentMethod,
+      paymentDetail: remote.paymentDetail,
+      paidAt: remote.paidAt,
+      busModel: local.busModel,
+      busPlate: local.busPlate,
+      busDriver: local.busDriver,
+    );
   }
 
   static Future<void> add(String userId, Trip trip) async {
@@ -43,8 +75,9 @@ class TripStore {
     await AppwriteBackend.tables.createRow(
       databaseId: AppwriteConfig.databaseId,
       tableId: AppwriteConfig.tripsTableId,
-      rowId: ID.unique(),
-      data: {...trip.toJson(), 'userId': userId},
+      // Deterministic id means a retried payment updates the same row.
+      rowId: trip.reference,
+      data: {...trip.toRemoteJson(), 'userId': userId},
       permissions: [
         Permission.read(Role.user(userId)),
         Permission.update(Role.user(userId)),
@@ -72,12 +105,15 @@ class TripStore {
 
     Trip? remoteLastPayment;
     try {
-      final user = await AppwriteBackend.account.get();
-      if (user.$id == userId) {
-        remoteLastPayment = _tripFromMap(user.prefs.data['lastPayment']);
+      if (AppwriteBackend.tripsConfigured) {
+        final user = await AppwriteBackend.account.get();
+        if (user.$id == userId) {
+          remoteLastPayment = _tripFromMap(user.prefs.data['lastPayment']);
+        }
       }
-    } on AppwriteException {
-      // Fall back to this device's copy when offline or signed out.
+    } catch (_) {
+      // Fall back to this device's copy when offline, signed out or the
+      // backend is unreachable.
     }
 
     if (localLastPayment != null || remoteLastPayment != null) {
@@ -121,14 +157,11 @@ class TripStore {
         tableId: AppwriteConfig.tripsTableId,
         queries: [
           Query.equal('userId', userId),
-          Query.orderDesc('paidAt'),
-          Query.limit(100),
+          Query.equal('reference', references.toList()),
         ],
       );
 
-      final rowsToDelete = rows.rows.where(
-        (row) => references.contains(row.data['reference']),
-      );
+      final rowsToDelete = rows.rows;
       for (final row in rowsToDelete) {
         await AppwriteBackend.tables.deleteRow(
           databaseId: AppwriteConfig.databaseId,
@@ -171,10 +204,11 @@ class TripStore {
   }
 
   static Future<void> _saveLastPaymentRemote(String userId, Trip trip) async {
+    if (!AppwriteBackend.tripsConfigured) return;
     final user = await AppwriteBackend.account.get();
     if (user.$id != userId) return;
     await AppwriteBackend.account.updatePrefs(
-      prefs: {...user.prefs.data, 'lastPayment': trip.toJson()},
+      prefs: {...user.prefs.data, 'lastPayment': trip.toRemoteJson()},
     );
   }
 

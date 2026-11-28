@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 
 import '../services/departure_schedule.dart';
 import '../services/auth_service.dart';
+import '../services/bus_assignment.dart';
 import '../widgets/auth_style.dart';
 import '../widgets/localized_text.dart';
 
@@ -20,6 +21,7 @@ class TicketScreen extends StatelessWidget {
     required this.seat,
     required this.travelDate,
     required this.paymentMethod,
+    required this.bus,
   }) : _ticketBoundaryKey = GlobalKey();
 
   final GlobalKey _ticketBoundaryKey;
@@ -29,6 +31,7 @@ class TicketScreen extends StatelessWidget {
   final String seat;
   final DateTime travelDate;
   final String paymentMethod;
+  final BusAssignment bus;
 
   String get _formattedDate {
     final d = travelDate;
@@ -110,10 +113,19 @@ class TicketScreen extends StatelessWidget {
     }
   }
 
-  Widget _label(BuildContext context, String text) {
-    return Text(
+  Widget _label(BuildContext context, String text, {IconData? icon}) {
+    final label = Text(
       text,
       style: TextStyle(color: mutedText(context), fontSize: 13),
+    );
+    if (icon == null) return label;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: accentColor(context)),
+        const SizedBox(width: 4),
+        Flexible(child: label),
+      ],
     );
   }
 
@@ -137,10 +149,13 @@ class TicketScreen extends StatelessWidget {
     );
   }
 
-  Widget _rightColumn(List<Widget> children) {
+  Widget _rightColumn(BuildContext context, List<Widget> children) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Expanded(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: isRtl
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.end,
         children: children,
       ),
     );
@@ -189,20 +204,33 @@ class TicketScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: cardBackground(context),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(appCardRadius),
                       border: Border.fromBorderSide(appCardBorder(context)),
-                      boxShadow: appCardShadow(context),
                     ),
                     child: Column(
                       children: [
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                            crossAxisAlignment:
+                                Directionality.of(context) == TextDirection.rtl
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.end,
                             children: [
                               _value(context, 'SeatNix Coach', large: true),
-                              const SizedBox(height: 2),
-                              _label(context, 'General'),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.directions_bus_outlined,
+                                    size: 13,
+                                    color: accentColor(context),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  _label(context, 'General'),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -211,12 +239,20 @@ class TicketScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _leftColumn([
-                              _label(context, 'From'),
+                              _label(
+                                context,
+                                'From',
+                                icon: Icons.radio_button_checked,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, from, large: true),
                             ]),
-                            _rightColumn([
-                              _label(context, 'To'),
+                            _rightColumn(context, [
+                              _label(
+                                context,
+                                'To',
+                                icon: Icons.location_on_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, to, large: true),
                             ]),
@@ -226,7 +262,13 @@ class TicketScreen extends StatelessWidget {
                         Row(
                           children: [
                             _leftColumn([_value(context, _formattedDate)]),
-                            _rightColumn([_label(context, 'Date of travel')]),
+                            _rightColumn(context, [
+                              _label(
+                                context,
+                                'Date of travel',
+                                icon: Icons.calendar_today_outlined,
+                              ),
+                            ]),
                           ],
                         ),
                         const _DashedDivider(),
@@ -234,30 +276,87 @@ class TicketScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _leftColumn([
-                              _label(context, 'Name'),
+                              _label(
+                                context,
+                                'Name',
+                                icon: Icons.person_outline,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, name),
                               const SizedBox(height: 14),
-                              _label(context, 'Class'),
+                              _label(
+                                context,
+                                'Class',
+                                icon:
+                                    Icons.airline_seat_recline_normal_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, 'General'),
                               const SizedBox(height: 14),
-                              _label(context, 'Phone number'),
+                              _label(
+                                context,
+                                'Phone number',
+                                icon: Icons.phone_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, phone),
                             ]),
-                            _rightColumn([
-                              _label(context, 'Booking code'),
+                            _rightColumn(context, [
+                              _label(
+                                context,
+                                'Booking code',
+                                icon: Icons.confirmation_number_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, bookingId),
                               const SizedBox(height: 14),
-                              _label(context, 'Seat'),
+                              _label(
+                                context,
+                                'Seat',
+                                icon: Icons.event_seat_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, seat, large: true),
                               const SizedBox(height: 14),
-                              _label(context, 'Paid with'),
+                              _label(
+                                context,
+                                'Paid with',
+                                icon: Icons.payment_outlined,
+                              ),
                               const SizedBox(height: 4),
                               _value(context, paymentMethod),
+                            ]),
+                          ],
+                        ),
+                        const _DashedDivider(),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _leftColumn([
+                              _label(
+                                context,
+                                'Bus model',
+                                icon: Icons.directions_bus_outlined,
+                              ),
+                              const SizedBox(height: 4),
+                              _value(context, bus.model),
+                              const SizedBox(height: 14),
+                              _label(
+                                context,
+                                'Driver',
+                                icon: Icons.person_outline,
+                              ),
+                              const SizedBox(height: 4),
+                              _value(context, bus.driver),
+                            ]),
+                            _rightColumn(context, [
+                              _label(
+                                context,
+                                'Number plate',
+                                icon: Icons.credit_card_outlined,
+                              ),
+                              const SizedBox(height: 4),
+                              _value(context, bus.plate),
                             ]),
                           ],
                         ),
@@ -303,10 +402,22 @@ class TicketScreen extends StatelessWidget {
                     ),
                     textStyle: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Text('Download e-Ticket Image'),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.download_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Download e-Ticket Image',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

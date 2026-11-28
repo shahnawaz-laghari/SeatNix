@@ -8,14 +8,16 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../widgets/localized_text.dart';
 
 import '../models/trip.dart';
+import '../services/active_journey.dart';
 import '../services/auth_service.dart';
+import '../services/bus_assignment.dart';
 import '../services/departure_schedule.dart';
 import '../services/trip_store.dart';
 import '../widgets/auth_style.dart';
 import 'success_screen.dart';
 
 const _paymentBlue = Color(0xFF0B57A4);
-const _ticketPrice = 20;
+const _ticketPrice = 200;
 const _taxes = 0;
 
 enum PaymentMethod {
@@ -33,14 +35,16 @@ class PaymentScreen extends StatefulWidget {
     super.key,
     required this.from,
     required this.to,
-    required this.seat,
+    required this.seats,
     required this.travelDate,
+    required this.bus,
   });
 
   final String from;
   final String to;
-  final String seat;
+  final List<String> seats;
   final DateTime travelDate;
+  final BusAssignment bus;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -74,7 +78,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
-  int get _total => _ticketPrice + _taxes;
+  String get _seatsLabel => widget.seats.join(', ');
+
+  int get _total => _ticketPrice * widget.seats.length + _taxes;
 
   String get _formattedDate {
     final d = widget.travelDate;
@@ -89,7 +95,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return _walletPhoneController.text.trim();
     }
     final digits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
-    final lastFour = digits.substring(digits.length - 4);
+    final lastFour = digits.length >= 4
+        ? digits.substring(digits.length - 4)
+        : digits;
     final holder = _cardholderController.text
         .trim()
         .replaceAll('|', ' ')
@@ -111,22 +119,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (!mounted) return;
     final bookingId = _newBookingId();
     final userId = AppwriteAuthService.cachedUser?.id;
+    final trip = Trip(
+      reference: bookingId,
+      from: widget.from,
+      to: widget.to,
+      seat: _seatsLabel,
+      travelDate: widget.travelDate,
+      total: _total,
+      paymentMethod: _method.label,
+      paymentDetail: _paymentDetailForTrip(),
+      paidAt: DateTime.now(),
+      busModel: widget.bus.model,
+      busPlate: widget.bus.plate,
+      busDriver: widget.bus.driver,
+    );
     if (userId != null) {
       try {
-        await TripStore.add(
-          userId,
-          Trip(
-            reference: bookingId,
-            from: widget.from,
-            to: widget.to,
-            seat: widget.seat,
-            travelDate: widget.travelDate,
-            total: _total,
-            paymentMethod: _method.label,
-            paymentDetail: _paymentDetailForTrip(),
-            paidAt: DateTime.now(),
-          ),
-        );
+        await TripStore.add(userId, trip);
       } on AppwriteException catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -140,6 +149,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         }
       }
     }
+    setActivePaidTrip(trip);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -147,9 +157,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
           bookingId: bookingId,
           from: widget.from,
           to: widget.to,
-          seat: widget.seat,
+          seat: _seatsLabel,
           travelDate: widget.travelDate,
           paymentMethod: _method.label,
+          bus: widget.bus,
         ),
       ),
     );
@@ -159,7 +170,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final style = TextStyle(
       color: bold ? primaryText(context) : mutedText(context),
       fontSize: bold ? 16 : 15,
-      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -185,18 +196,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
         color: selected ? _paymentBlue : cardBackground(context),
-        elevation: selected ? 3 : 2,
-        shadowColor: isDarkMode(context)
-            ? accentColor(context).withValues(alpha: 0.22)
-            : Colors.black.withValues(alpha: 0.20),
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(appCardRadius),
           side: selected
               ? BorderSide(color: accentColor(context), width: 1.4)
               : appCardBorder(context),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(appCardRadius),
           onTap: () => setState(() => _method = method),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -447,14 +455,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       'Booking summary',
                       style: TextStyle(
                         color: primaryText(context),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 8),
                     _summaryRow('Route', '${widget.from} to ${widget.to}'),
-                    _summaryRow('Seat', widget.seat),
-                    _summaryRow('Ticket', 'Rs $_ticketPrice'),
+                    _summaryRow('Seats', _seatsLabel),
+                    _summaryRow('Tickets', '${widget.seats.length}'),
+                    _summaryRow(
+                      tr('Ticket (Rs {price} each)', {
+                        'price': '$_ticketPrice',
+                      }),
+                      'Rs ${_ticketPrice * widget.seats.length}',
+                    ),
                     if (_taxes > 0) _summaryRow('Taxes', 'Rs $_taxes'),
                     Divider(height: 24, color: dividerColor(context)),
                     _summaryRow('Total', 'Rs $_total', bold: true),
@@ -464,8 +478,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       'Payment methods',
                       style: TextStyle(
                         color: primaryText(context),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -539,8 +553,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         'Rs $_total',
                         style: TextStyle(
                           color: accentColor(context),
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -551,17 +565,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       onPressed: _isPaying ? null : _payNow,
                       style: FilledButton.styleFrom(
                         backgroundColor: _paymentBlue,
-                        foregroundColor: buttonTextColor(context),
+                        foregroundColor: Colors.white,
                         disabledBackgroundColor: _paymentBlue.withValues(
                           alpha: 0.6,
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(appButtonRadius),
                         ),
                         textStyle: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       child: _isPaying

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../services/bus_assignment.dart';
 import '../services/success_sound.dart';
 import '../widgets/auth_style.dart';
 import '../widgets/localized_text.dart';
@@ -14,6 +15,7 @@ class SuccessScreen extends StatefulWidget {
     required this.seat,
     required this.travelDate,
     required this.paymentMethod,
+    required this.bus,
   });
 
   final String bookingId;
@@ -22,6 +24,7 @@ class SuccessScreen extends StatefulWidget {
   final String seat;
   final DateTime travelDate;
   final String paymentMethod;
+  final BusAssignment bus;
 
   @override
   State<SuccessScreen> createState() => _SuccessScreenState();
@@ -85,6 +88,7 @@ class _SuccessScreenState extends State<SuccessScreen>
           seat: widget.seat,
           travelDate: widget.travelDate,
           paymentMethod: widget.paymentMethod,
+          bus: widget.bus,
         ),
       ),
     );
@@ -93,9 +97,7 @@ class _SuccessScreenState extends State<SuccessScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: isDarkMode(context)
-          ? const Color(0xFF121416)
-          : const Color(0xFFD3D3D3),
+      backgroundColor: screenBackground(context),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -109,9 +111,8 @@ class _SuccessScreenState extends State<SuccessScreen>
                   padding: const EdgeInsets.fromLTRB(24, 36, 24, 28),
                   decoration: BoxDecoration(
                     color: cardBackground(context),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(appCardRadius),
                     border: Border.fromBorderSide(appCardBorder(context)),
-                    boxShadow: appCardShadow(context),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -190,8 +191,8 @@ class _SuccessScreenState extends State<SuccessScreen>
                           'Success !',
                           style: TextStyle(
                             color: accentColor(context),
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -213,38 +214,59 @@ class _SuccessScreenState extends State<SuccessScreen>
                           style: FilledButton.styleFrom(
                             backgroundColor: accentColor(context),
                             foregroundColor: buttonTextColor(context),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(
+                                appButtonRadius,
+                              ),
                             ),
                             textStyle: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: const Text('Check Ticket'),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.confirmation_number_outlined,
+                                size: 20,
+                              ),
+                              SizedBox(width: 8),
+                              Text('Check Ticket'),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
+                        child: OutlinedButton(
                           onPressed: () =>
                               Navigator.of(context)
                                   .popUntil((route) => route.isFirst),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accentColor(context),
-                            foregroundColor: buttonTextColor(context),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: primaryText(context),
+                            side: BorderSide(color: dividerColor(context)),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(
+                                appButtonRadius,
+                              ),
                             ),
                             textStyle: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          child: const Text('Go Back'),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(directionalBackIcon(context), size: 20),
+                              const SizedBox(width: 8),
+                              Text('Go Back'),
+                            ],
+                          ),
                         ),
                       ),
                     ],

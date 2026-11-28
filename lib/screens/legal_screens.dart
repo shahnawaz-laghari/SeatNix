@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../widgets/auth_style.dart';
 import '../widgets/localized_text.dart';
+import 'customer_service_screen.dart';
 
 class LegalDocumentScreen extends StatelessWidget {
   const LegalDocumentScreen({
@@ -12,6 +13,17 @@ class LegalDocumentScreen extends StatelessWidget {
 
   final String titleKey;
   final List<({String titleKey, String bodyKey})> sections;
+
+  bool get _isPrivacy => titleKey == 'Privacy policy';
+
+  IconData get _documentIcon =>
+      _isPrivacy ? Icons.privacy_tip_outlined : Icons.gavel_outlined;
+
+  String get _eyebrow => _isPrivacy ? 'PRIVACY & DATA' : 'TERMS OF USE';
+
+  String get _summary => _isPrivacy
+      ? 'How SeatNix handles your account, booking and payment information.'
+      : 'The rules that apply when you use SeatNix to plan and book trips.';
 
   @override
   Widget build(BuildContext context) {
@@ -39,37 +51,317 @@ class LegalDocumentScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        itemCount: sections.length,
-        itemBuilder: (context, index) {
-          final section = sections[index];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        children: [
+          _DocumentHeader(
+            icon: _documentIcon,
+            eyebrow: _eyebrow,
+            titleKey: titleKey,
+            summary: _summary,
+            sectionCount: sections.length,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+            child: Row(
               children: [
-                Text(
-                  section.titleKey,
-                  style: TextStyle(
+                Container(
+                  width: 3,
+                  height: 15,
+                  decoration: BoxDecoration(
                     color: accentColor(context),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(width: 8),
                 Text(
-                  section.bodyKey,
+                  'In this document',
                   style: TextStyle(
-                    color: mutedText(context),
-                    fontSize: 14,
-                    height: 1.5,
+                    color: accentColor(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ],
             ),
-          );
-        },
+          ),
+          for (var i = 0; i < sections.length; i++)
+            _SectionCard(
+              number: i + 1,
+              titleKey: sections[i].titleKey,
+              bodyKey: sections[i].bodyKey,
+            ),
+          const SizedBox(height: 8),
+          const _SupportFooter(),
+        ],
+      ),
+    );
+  }
+}
+
+class _DocumentHeader extends StatelessWidget {
+  const _DocumentHeader({
+    required this.icon,
+    required this.eyebrow,
+    required this.titleKey,
+    required this.summary,
+    required this.sectionCount,
+  });
+
+  final IconData icon;
+  final String eyebrow;
+  final String titleKey;
+  final String summary;
+  final int sectionCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accentColor(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardBackground(context),
+        borderRadius: BorderRadius.circular(appCardRadius),
+        border: Border.fromBorderSide(appCardBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: tint, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eyebrow,
+                      style: TextStyle(
+                        color: tint,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      titleKey,
+                      style: TextStyle(
+                        color: primaryText(context),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Text(
+            summary,
+            textAlign: TextAlign.start,
+            style: TextStyle(
+              color: mutedText(context),
+              fontSize: 13.5,
+              height: 1.55,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: dividerColor(context)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(
+                Icons.schedule_outlined,
+                size: 14,
+                color: mutedText(context),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('Last updated: {date}', {'date': 'Nov 2026'}),
+                  style: TextStyle(color: mutedText(context), fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: subtleFill(context),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  tr('{count} sections', {'count': '$sectionCount'}),
+                  style: TextStyle(
+                    color: primaryText(context),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.number,
+    required this.titleKey,
+    required this.bodyKey,
+  });
+
+  final int number;
+  final String titleKey;
+  final String bodyKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accentColor(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardBackground(context),
+        borderRadius: BorderRadius.circular(appCardRadius),
+        border: Border.fromBorderSide(appCardBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  number.toString().padLeft(2, '0'),
+                  style: TextStyle(
+                    color: tint,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  titleKey,
+                  style: TextStyle(
+                    color: primaryText(context),
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: dividerColor(context)),
+          const SizedBox(height: 12),
+          Text(
+            bodyKey,
+            textAlign: TextAlign.start,
+            softWrap: true,
+            style: TextStyle(
+              color: mutedText(context),
+              fontSize: 14,
+              height: 1.65,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SupportFooter extends StatelessWidget {
+  const _SupportFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accentColor(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBackground(context),
+        borderRadius: BorderRadius.circular(appCardRadius),
+        border: Border.fromBorderSide(appCardBorder(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CustomerServiceScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.support_agent_rounded, color: tint, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Need help?',
+                      style: TextStyle(
+                        color: primaryText(context),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Our support team is here for you.',
+                      style: TextStyle(
+                        color: mutedText(context),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                directionalChevronIcon(context),
+                textDirection: TextDirection.ltr,
+                color: mutedText(context),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

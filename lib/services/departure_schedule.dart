@@ -1,9 +1,25 @@
-const departureHours = [6, 10, 14, 18, 22];
+import 'route_service.dart';
 
-List<DateTime> departuresFor(DateTime day, DateTime now) {
+const departureHours = defaultDepartureHours;
+
+/// Departures for [day], filtered by the route's service days and hours.
+/// When no route is supplied, the full daily timetable is returned.
+List<DateTime> departuresFor(DateTime day, DateTime now, {BusRoute? route}) {
+  if (route == null) {
+    return [
+      for (final hour in departureHours)
+        DateTime(day.year, day.month, day.day, hour),
+    ].where((departure) => departure.isAfter(now)).toList();
+  }
+  if (!route.days.contains(day.weekday)) return [];
+  if (route.suspended) {
+    final resume = nextResumeTime(now);
+    final resumeDay = DateTime(resume.year, resume.month, resume.day);
+    if (day.isBefore(resumeDay)) return [];
+  }
+  final hours = route.hours;
   return [
-    for (final hour in departureHours)
-      DateTime(day.year, day.month, day.day, hour),
+    for (final hour in hours) DateTime(day.year, day.month, day.day, hour),
   ].where((departure) => departure.isAfter(now)).toList();
 }
 

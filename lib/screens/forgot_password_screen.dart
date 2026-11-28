@@ -80,8 +80,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       'Forgot password?',
                       style: TextStyle(
                         color: primaryText(context),
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     SizedBox(height: 8),
@@ -144,30 +144,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 color: primaryText(context),
                               ),
                             )
-                          : Text('Send Reset Link'),
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.send_rounded, size: 20),
+                                SizedBox(width: 8),
+                                Text('Send Reset Link'),
+                              ],
+                            ),
                     ),
                     SizedBox(height: 20),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(
-                        foregroundColor: primaryText(context),
-                      ),
-                      child: IntrinsicWidth(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Back to sign in',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            SizedBox(height: 2),
-                            Divider(
-                              height: 1.5,
-                              thickness: 1.5,
-                              color: primaryText(context),
-                            ),
-                          ],
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(directionalBackIcon(context), size: 16),
+                          const SizedBox(width: 6),
+                          Text('Back to sign in'),
+                        ],
                       ),
                     ),
                     SizedBox(height: 16),

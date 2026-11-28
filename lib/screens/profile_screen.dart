@@ -2,22 +2,24 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 
+import '../services/active_journey.dart';
 import '../services/auth_service.dart';
+import '../services/role_store.dart';
 import '../services/settings_store.dart';
 import '../widgets/auth_style.dart';
 import '../widgets/localized_text.dart';
+import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
+import 'notifications_screen.dart';
 import 'payment_details_screen.dart';
 import 'travel_history_screen.dart';
-import 'settings_screen.dart';
 import 'signin_screen.dart';
 
-const _editColor = Color(0xFF0B57A4);
 const _logoutColor = Color(0xFFE23B3B);
 
-const _headerHeight = 200.0;
-const _panelTop = 150.0;
-const _avatarSize = 128.0;
+const _headerHeight = 184.0;
+const _panelTop = 138.0;
+const _avatarSize = 116.0;
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.authService});
@@ -29,6 +31,14 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  bool _uploadingAvatar = false;
+  bool _showPhone = false;
+
+  bool get _supportsCamera =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   @override
   void initState() {
     super.initState();
@@ -48,8 +58,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _togglePhoneVisibility() async {
+    final value = !_showPhone;
+    setState(() => _showPhone = value);
+    await SettingsStore.write(SettingsStore.showPhoneKey, value);
+  }
+
   Future<void> _logout(BuildContext context) async {
     await widget.authService.logout();
+    await roleController.clear();
+    resetActiveJourney();
     if (!context.mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
@@ -58,15 +76,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       (route) => false,
     );
   }
-
-  bool _uploadingAvatar = false;
-
-  bool _showPhone = false;
-
-  bool get _supportsCamera =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
 
   Future<void> _showPhotoOptions(BuildContext context) async {
     await showModalBottomSheet<void>(
@@ -143,8 +152,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _avatarPlaceholder() {
     return Container(
-      color: const Color(0xFFEEF2F1),
-      child: Icon(Icons.person, size: 64, color: mutedText(context)),
+      color: subtleFill(context),
+      child: Icon(Icons.person_rounded, size: 58, color: mutedText(context)),
     );
   }
 
@@ -155,6 +164,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
         bytes,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _avatarPlaceholder(),
+      ),
+    );
+  }
+
+  Widget _avatar() {
+    final tint = accentColor(context);
+    return SizedBox(
+      width: _avatarSize,
+      height: _avatarSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: _uploadingAvatar ? null : () => _showPhotoOptions(context),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: subtleFill(context),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: dividerColor(context), width: 3),
+                ),
+                child: ClipOval(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _avatarImage(AppwriteAuthService.cachedAvatar),
+                      if (_uploadingAvatar)
+                        Container(
+                          color: Colors.black26,
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.directional(
+            textDirection: Directionality.of(context),
+            end: 0,
+            bottom: 0,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: tint,
+                shape: BoxShape.circle,
+                border: Border.all(color: cardBackground(context), width: 3),
+              ),
+              child: const Icon(
+                Icons.camera_alt_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -172,9 +244,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final user = AppwriteAuthService.cachedUser;
     final name = user?.name ?? '-';
-    final avatarBytes = AppwriteAuthService.cachedAvatar;
     final email = user?.email ?? '-';
     final phone = _showPhone ? (user?.phoneNumber ?? '-') : 'Hidden';
+    final verified = user?.emailVerified ?? false;
 
     return Scaffold(
       backgroundColor: screenBackground(context),
@@ -201,15 +273,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.settings, color: Colors.white),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              SettingsScreen(authService: widget.authService),
+                    Expanded(
+                      child: Text(
+                        'My Profile',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.white,
+                      ),
+                      tooltip: tr('Edit Profile'),
+                      onPressed: () => _openEditProfile(context),
                     ),
                   ],
                 ),
@@ -224,121 +305,254 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: cardBackground(context),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
               ),
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    24,
-                    _avatarSize / 2 + 24,
-                    24,
-                    24,
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    _avatarSize / 2 + 20,
+                    20,
+                    20,
                   ),
                   child: Column(
                     children: [
                       Expanded(
                         child: SingleChildScrollView(
+                          padding: const EdgeInsets.only(top: 4),
                           child: Column(
                             children: [
-                              _ProfileField(label: 'Name', value: name),
-                              _ProfileField(label: 'Email', value: email),
-                              _ProfileField(label: 'Phone No', value: phone),
-                              _ProfileField(
-                                label: 'Password',
-                                value: '\u2022' * 10,
-                                icon: Icons.lock_outline,
-                              ),
-                              const SizedBox(height: 8),
-                              _MenuRow(
-                                title: 'Payment Details',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const PaymentDetailsScreen(),
-                                  ),
+                              Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: primaryText(context),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              Divider(height: 1, color: dividerColor(context)),
-                              _MenuRow(
-                                title: 'Travel history',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const TravelHistoryScreen(),
+                              const SizedBox(height: 5),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.mail_outline_rounded,
+                                    size: 13,
+                                    color: mutedText(context),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth:
+                                          MediaQuery.sizeOf(context).width -
+                                          110,
+                                    ),
+                                    child: Text(
+                                      email,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: mutedText(context),
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  if (verified) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: tr('Email verified'),
+                                      child: Icon(
+                                        Icons.verified_rounded,
+                                        size: 15,
+                                        color: const Color(0xFF43A047),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              const _SectionLabel('Account details'),
+                              const SizedBox(height: 10),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: cardBackground(context),
+                                  borderRadius: BorderRadius.circular(
+                                    appCardRadius,
+                                  ),
+                                  border: Border.fromBorderSide(
+                                    appCardBorder(context),
                                   ),
                                 ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Column(
+                                  children: [
+                                    _ProfileField(
+                                      label: 'Name',
+                                      value: name,
+                                      icon: Icons.person_outline_rounded,
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      indent: 14,
+                                      endIndent: 14,
+                                      color: dividerColor(context),
+                                    ),
+                                    _ProfileField(
+                                      label: 'Email',
+                                      value: email,
+                                      icon: Icons.mail_outline_rounded,
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      indent: 14,
+                                      endIndent: 14,
+                                      color: dividerColor(context),
+                                    ),
+                                    _ProfileField(
+                                      label: 'Phone No',
+                                      value: phone,
+                                      icon: Icons.phone_outlined,
+                                      trailing: IconButton(
+                                        tooltip: _showPhone
+                                            ? tr('Hide phone number')
+                                            : tr('Show phone number'),
+                                        icon: Icon(
+                                          _showPhone
+                                              ? Icons.visibility_off_outlined
+                                              : Icons.visibility_outlined,
+                                          size: 19,
+                                          color: mutedText(context),
+                                        ),
+                                        onPressed: _togglePhoneVisibility,
+                                      ),
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      indent: 14,
+                                      endIndent: 14,
+                                      color: dividerColor(context),
+                                    ),
+                                    _ProfileField(
+                                      label: 'Password',
+                                      value: '\u2022' * 10,
+                                      icon: Icons.lock_outline_rounded,
+                                      trailing: Text(
+                                        'Change',
+                                        style: TextStyle(
+                                          color: accentColor(context),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => ChangePasswordScreen(
+                                            authService: widget.authService,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Divider(height: 1, color: dividerColor(context)),
+                              const SizedBox(height: 20),
+                              const _SectionLabel('More'),
+                              const SizedBox(height: 10),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: cardBackground(context),
+                                  borderRadius: BorderRadius.circular(
+                                    appCardRadius,
+                                  ),
+                                  border: Border.fromBorderSide(
+                                    appCardBorder(context),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Column(
+                                  children: [
+                                    _MenuRow(
+                                      title: 'Payment Details',
+                                      icon: Icons.payment_outlined,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const PaymentDetailsScreen(),
+                                        ),
+                                      ),
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      color: dividerColor(context),
+                                    ),
+                                    _MenuRow(
+                                      title: 'Travel history',
+                                      icon: Icons.history_rounded,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const TravelHistoryScreen(),
+                                        ),
+                                      ),
+                                    ),
+                                    Divider(
+                                      height: 1,
+                                      color: dividerColor(context),
+                                    ),
+                                    _MenuRow(
+                                      title: 'Notifications',
+                                      icon: Icons.notifications_none_rounded,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const NotificationsScreen(),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: () => _openEditProfile(context),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _editColor,
-                                foregroundColor: buttonTextColor(context),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Edit Profile',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.edit_outlined, size: 20),
-                                ],
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () => _logout(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _logoutColor,
+                            side: BorderSide(
+                              color: _logoutColor.withValues(alpha: 0.6),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                appButtonRadius,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => _logout(context),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: _logoutColor,
-                                side: const BorderSide(
-                                  color: _logoutColor,
-                                  width: 2,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.logout_rounded, size: 18),
+                              SizedBox(width: 8),
+                              Text(
+                                'Log out',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'Log out',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Icon(Icons.logout, size: 20),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -350,53 +564,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             top: _panelTop - _avatarSize / 2,
             left: 0,
             right: 0,
-            child: Center(
-              child: GestureDetector(
-                onTap: _uploadingAvatar
-                    ? null
-                    : () => _showPhotoOptions(context),
-                child: Container(
-                  width: _avatarSize,
-                  height: _avatarSize,
-                  decoration: BoxDecoration(
-                    color: isDarkMode(context)
-                        ? const Color(0xFF262C2F)
-                        : const Color(0xFFEEF2F1),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: cardBackground(context),
-                      width: 5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(19),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _avatarImage(avatarBytes),
-                        if (_uploadingAvatar)
-                          Container(
-                            color: Colors.black26,
-                            child: const Center(
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: Center(child: _avatar()),
           ),
         ],
       ),
@@ -404,47 +572,105 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-class _ProfileField extends StatelessWidget {
-  const _ProfileField({required this.label, required this.value, this.icon});
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
 
   final String label;
-  final String value;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label),
-              if (icon != null) ...[
-                const SizedBox(width: 4),
-                Icon(icon, size: 14, color: mutedText(context)),
-              ],
-            ],
-          ),
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: dividerColor(context)),
+    return Row(
+      children: [
+        Container(
+          width: 3,
+          height: 14,
+          decoration: BoxDecoration(
+            color: accentColor(context),
+            borderRadius: BorderRadius.circular(3),
           ),
         ),
-        child: Text(
-          value,
+        const SizedBox(width: 8),
+        Text(
+          tr(label).toUpperCase(),
           style: TextStyle(
-            color: primaryText(context),
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+            color: accentColor(context),
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.8,
           ),
-          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileField extends StatelessWidget {
+  const _ProfileField({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.trailing,
+    this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accentColor(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, size: 18, color: tint),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(color: mutedText(context), fontSize: 12),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: primaryText(context),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ?trailing,
+            if (onTap != null && trailing == null) ...[
+              const SizedBox(width: 4),
+              Icon(
+                directionalChevronIcon(context),
+                textDirection: TextDirection.ltr,
+                size: 18,
+                color: mutedText(context),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -452,32 +678,49 @@ class _ProfileField extends StatelessWidget {
 }
 
 class _MenuRow extends StatelessWidget {
-  const _MenuRow({required this.title, required this.onTap});
+  const _MenuRow({
+    required this.title,
+    required this.icon,
+    required this.onTap,
+  });
 
   final String title;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tint = accentColor(context);
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, size: 18, color: tint),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 title,
                 style: TextStyle(
-                  color: mutedText(context),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                  color: primaryText(context),
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             Icon(
               directionalChevronIcon(context),
               textDirection: TextDirection.ltr,
+              size: 18,
               color: mutedText(context),
             ),
           ],

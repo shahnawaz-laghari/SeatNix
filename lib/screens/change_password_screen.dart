@@ -20,6 +20,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _confirmController = TextEditingController();
   bool _obscureCurrent = true;
   bool _obscureNew = true;
+  bool _obscureConfirm = true;
   bool _isSaving = false;
 
   @override
@@ -39,8 +40,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         newPassword: _newController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
       showAuthSuccess(context, 'Password changed successfully.');
+      Navigator.of(context).pop();
     } on AuthException catch (e) {
       if (!mounted) return;
       showAuthError(context, e.message);
@@ -166,8 +167,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   controller: _confirmController,
                   label: 'Confirm new password',
                   hint: 'Re-enter new password',
-                  obscure: true,
-                  onToggle: () {},
+                  obscure: _obscureConfirm,
+                  onToggle: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
                   action: TextInputAction.done,
                   validator: (value) => value == _newController.text
                       ? null
@@ -192,7 +194,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text('Update password'),
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.lock_reset_rounded, size: 20),
+                            SizedBox(width: 8),
+                            Text('Update password'),
+                          ],
+                        ),
                 ),
               ],
             ),

@@ -30,6 +30,14 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>SeatNix</title>
+  <meta name="theme-color" content="#121416">
+  <style>
+    /* Match the app background before Flutter paints its first frame. */
+    html, body { margin: 0; background: #121416; }
+    @media (prefers-color-scheme: light) {
+      html, body { background: #ffffff; }
+    }
+  </style>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>

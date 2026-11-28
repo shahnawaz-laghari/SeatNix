@@ -3,7 +3,11 @@ import 'package:appwrite/models.dart' as appwrite_models;
 import 'package:flutter/foundation.dart';
 
 import '../config/appwrite_config.dart';
+import '../models/account_role.dart';
 import 'appwrite_backend.dart';
+import 'role_store.dart';
+
+export '../models/account_role.dart' show AccountRole;
 
 class AuthException implements Exception {
   final String message;
@@ -30,36 +34,83 @@ class SignUpResult {
   final String? userId;
 }
 
-/// Converts raw Appwrite errors into direct, user-friendly messages that name
-/// the actual problem instead of showing a generic failure.
-String friendlyAuthMessage(AppwriteException error) {
+/// Which screen produced the error, so the message can name the right action.
+enum AuthFlow { signIn, signUp, generic }
+
+/// Converts raw Appwrite errors into messages that say exactly what the user
+/// did wrong and what to do next.
+String friendlyAuthMessage(
+  AppwriteException error, {
+  AuthFlow flow = AuthFlow.generic,
+}) {
   final type = (error.type ?? '').toLowerCase();
   final message = (error.message ?? '').toLowerCase();
 
+  if (type.contains('network') ||
+      message.contains('failed host lookup') ||
+      message.contains('connection') ||
+      message.contains('timed out')) {
+    return 'No internet connection. Check your connection and try again.';
+  }
+  if (type.contains('rate_limit') ||
+      error.code == 429 ||
+      message.contains('rate limit') ||
+      message.contains('too many requests')) {
+    return 'Too many attempts. Wait a few minutes before trying again.';
+  }
+  if (type.contains('user_disabled') ||
+      type.contains('blocked') ||
+      message.contains('disabled')) {
+    return 'This account has been disabled. Please contact support.';
+  }
   if (type.contains('invalid_credentials') ||
       message.contains('invalid credentials')) {
-    return 'The email or password you entered is incorrect.';
+    return 'The password you entered is incorrect. Try again or reset it.';
   }
   if (type.contains('user_not_found') || message.contains('user not found')) {
-    return 'No account was found for this email address.';
+    return flow == AuthFlow.signUp
+        ? 'No account was found for this email. Try a different email.'
+        : 'No account exists for this email. Create one first.';
   }
   if (type.contains('already_exists') || type.contains('duplicate')) {
-    return 'An account with this email already exists. Try signing in instead.';
+    if (message.contains('phone')) {
+      return 'This phone number is already registered. Use another number.';
+    }
+    if (message.contains('user id') || message.contains('username')) {
+      return 'That username is already taken. Choose another one.';
+    }
+    return 'An account with this email already exists. Sign in instead.';
   }
-  if (type.contains('email') && type.contains('invalid')) {
-    return 'The email address you entered is not valid.';
+  if ((type.contains('email') && type.contains('invalid')) ||
+      message.contains('invalid email')) {
+    return 'Enter a valid email address, like name@example.com.';
+  }
+  if (type.contains('email_not_verified') || message.contains('not verified')) {
+    return 'Verify your email before signing in.';
+  }
+  if (type.contains('otp') ||
+      type.contains('token') ||
+      message.contains('invalid code') ||
+      message.contains('expired')) {
+    return 'That code is invalid or has expired. Request a new one.';
   }
   if (type.contains('password') || message.contains('password')) {
-    if (message.contains('short') || message.contains('length')) {
+    if (message.contains('short') ||
+        message.contains('length') ||
+        message.contains('at least')) {
       return 'Your password must be at least 8 characters long.';
     }
-    return 'Your password does not meet the required rules. Try a stronger one.';
-  }
-  if (type.contains('rate_limit') || message.contains('rate limit')) {
-    return 'Too many attempts. Please wait a moment and try again.';
-  }
-  if (type.contains('network') || message.contains('failed host lookup')) {
-    return 'No internet connection. Check your connection and try again.';
+    if (message.contains('digit') || message.contains('number')) {
+      return 'Your password must include at least one number.';
+    }
+    if (message.contains('uppercase') || message.contains('capital')) {
+      return 'Your password must include an uppercase letter.';
+    }
+    if (message.contains('special') || message.contains('symbol')) {
+      return 'Your password must include a special character.';
+    }
+    return 'Your password does not meet the requirements. Use at least 8 '
+        'characters with letters and numbers.';
   }
   if (error.code == 401) {
     return 'Your session has expired. Please sign in again.';
@@ -91,6 +142,10 @@ abstract class AuthService {
     required String phoneNumber,
     required String email,
     required String password,
+    AccountRole role = AccountRole.passenger,
+    String? licenseNumber,
+    String? plateNumber,
+    String? busModel,
   });
 
   Future<void> logout();
@@ -131,13 +186,25 @@ abstract class AuthService {
     required String oldPassword,
     required String newPassword,
   });
+
+  /// Default no-ops keep simple test doubles valid; the real backend stores
+  /// the role and driver details in account preferences.
+  Future<void> saveAccountRole(AccountRole role) async {}
+
+  Future<void> saveDriverProfile({
+    required String licenseNumber,
+    required String plateNumber,
+    required String busModel,
+  }) async {}
 }
 
 class AppwriteAuthService implements AuthService {
   static SeatNixUser? cachedUser;
   static Uint8List? cachedAvatar;
+  static String? _cachedAvatarUserId;
 
   String? _recoveryUserId;
+  String? _recoveryEmail;
   String? _recoveryCode;
 
   @override
@@ -173,9 +240,12 @@ class AppwriteAuthService implements AuthService {
           'Please verify your email. We sent you a new verification link.',
         );
       }
+      cachedAvatar = null;
+      _cachedAvatarUserId = null;
+      await _syncRoleFromPrefs(user);
       _cacheUser(user);
     } on AppwriteException catch (e) {
-      throw AuthException(friendlyAuthMessage(e));
+      throw AuthException(friendlyAuthMessage(e, flow: AuthFlow.signIn));
     }
   }
 
@@ -185,6 +255,10 @@ class AppwriteAuthService implements AuthService {
     required String phoneNumber,
     required String email,
     required String password,
+    AccountRole role = AccountRole.passenger,
+    String? licenseNumber,
+    String? plateNumber,
+    String? busModel,
   }) async {
     try {
       final user = await AppwriteBackend.account.create(
@@ -198,8 +272,20 @@ class AppwriteAuthService implements AuthService {
         password: password,
       );
       try {
+        // Write everything while the sign-up session is still active: it is
+        // deleted in the finally block below for email verification.
         await AppwriteBackend.account.updatePrefs(
-          prefs: {...user.prefs.data, 'phone_number': phoneNumber.trim()},
+          prefs: {
+            ...user.prefs.data,
+            'phone_number': phoneNumber.trim(),
+            'accountRole': role.name,
+            if (role == AccountRole.driver) ...{
+              'isDriver': true,
+              'driverLicense': licenseNumber?.trim() ?? '',
+              'driverPlate': plateNumber?.trim() ?? '',
+              'driverBusModel': busModel?.trim() ?? '',
+            },
+          },
         );
         if (kIsWeb) {
           await _sendVerificationLink();
@@ -216,9 +302,10 @@ class AppwriteAuthService implements AuthService {
         }
         cachedUser = null;
         cachedAvatar = null;
+        _cachedAvatarUserId = null;
       }
     } on AppwriteException catch (e) {
-      throw AuthException(friendlyAuthMessage(e));
+      throw AuthException(friendlyAuthMessage(e, flow: AuthFlow.signUp));
     }
   }
 
@@ -244,6 +331,7 @@ class AppwriteAuthService implements AuthService {
       await AppwriteBackend.account.deleteSession(sessionId: 'current');
       cachedUser = null;
       cachedAvatar = null;
+      _cachedAvatarUserId = null;
     } on AppwriteException catch (e) {
       throw AuthException(e.message ?? 'Could not sign out.');
     }
@@ -253,7 +341,7 @@ class AppwriteAuthService implements AuthService {
   Future<bool> hasSession() async {
     try {
       return await currentUser() != null;
-    } on AppwriteException {
+    } catch (_) {
       return false;
     }
   }
@@ -271,11 +359,27 @@ class AppwriteAuthService implements AuthService {
         cachedUser = null;
         return null;
       }
+      await _syncRoleFromPrefs(user);
       return _cacheUser(user);
     } on AppwriteException catch (e) {
       if (e.code == 401) return null;
       throw AuthException(e.message ?? 'Could not load your account.');
     }
+  }
+
+  /// The account's saved role is authoritative; the device copy is only an
+  /// offline fallback.
+  Future<void> _syncRoleFromPrefs(appwrite_models.User user) async {
+    final prefs = user.prefs.data;
+    final role = prefs['accountRole'] == 'driver'
+        ? AccountRole.driver
+        : AccountRole.passenger;
+    await roleController.save(
+      role,
+      licenseNumber: prefs['driverLicense'] as String?,
+      plateNumber: prefs['driverPlate'] as String?,
+      busModel: prefs['driverBusModel'] as String?,
+    );
   }
 
   SeatNixUser _cacheUser(appwrite_models.User user) {
@@ -326,14 +430,16 @@ class AppwriteAuthService implements AuthService {
 
   @override
   Future<Uint8List?> currentAvatar() async {
-    // Reuse the decoded bytes so Image.memory keeps the same cache key when
-    // navigating between screens. Refetching on every call caused flicker.
-    if (cachedAvatar != null) return cachedAvatar;
+    // Reuse the decoded bytes only for the signed-in user.
+    if (cachedAvatar != null && _cachedAvatarUserId == cachedUser?.id) {
+      return cachedAvatar;
+    }
     try {
       final user = await AppwriteBackend.account.get();
       final fileId = user.prefs.data['avatarFileId'] as String?;
       if (fileId == null || fileId.isEmpty) {
         cachedAvatar = null;
+        _cachedAvatarUserId = null;
         return null;
       }
       final bytes = await AppwriteBackend.storage.getFileView(
@@ -341,6 +447,7 @@ class AppwriteAuthService implements AuthService {
         fileId: fileId,
       );
       cachedAvatar = bytes;
+      _cachedAvatarUserId = cachedUser?.id;
       return bytes;
     } on AppwriteException {
       return null;
@@ -405,6 +512,7 @@ class AppwriteAuthService implements AuthService {
       }
       // Use the bytes just uploaded so the new avatar appears immediately.
       cachedAvatar = bytes;
+      _cachedAvatarUserId = cachedUser?.id;
       return file.$id;
     } on AppwriteException catch (e) {
       throw AuthException(e.message ?? 'Could not upload your photo.');
@@ -418,6 +526,7 @@ class AppwriteAuthService implements AuthService {
         email: email.trim(),
       );
       _recoveryUserId = token.userId;
+      _recoveryEmail = email.trim().toLowerCase();
       _recoveryCode = null;
     } on AppwriteException catch (e) {
       throw AuthException(e.message ?? 'Could not send the recovery code.');
@@ -434,6 +543,11 @@ class AppwriteAuthService implements AuthService {
     }
     if (_recoveryUserId == null) {
       throw const AuthException('Request a new recovery code and try again.');
+    }
+    if (_recoveryEmail != email.trim().toLowerCase()) {
+      throw const AuthException(
+        'This code was sent to a different email. Enter the address used for recovery.',
+      );
     }
     _recoveryCode = code.trim();
   }
@@ -470,6 +584,48 @@ class AppwriteAuthService implements AuthService {
       );
     } on AppwriteException catch (e) {
       throw AuthException(friendlyAuthMessage(e));
+    }
+  }
+
+  @override
+  Future<void> saveAccountRole(AccountRole role) async {
+    try {
+      final user = await AppwriteBackend.account.get();
+      await AppwriteBackend.account.updatePrefs(
+        prefs: {
+          ...user.prefs.data,
+          'accountRole': role.name,
+          'isDriver': role == AccountRole.driver,
+          if (role == AccountRole.passenger) ...{
+            'driverLicense': '',
+            'driverPlate': '',
+            'driverBusModel': '',
+          },
+        },
+      );
+    } on AppwriteException {
+      // Local role cache is still used when the backend is unreachable.
+    }
+  }
+
+  @override
+  Future<void> saveDriverProfile({
+    required String licenseNumber,
+    required String plateNumber,
+    required String busModel,
+  }) async {
+    try {
+      final user = await AppwriteBackend.account.get();
+      await AppwriteBackend.account.updatePrefs(
+        prefs: {
+          ...user.prefs.data,
+          'driverLicense': licenseNumber,
+          'driverPlate': plateNumber,
+          'driverBusModel': busModel,
+        },
+      );
+    } on AppwriteException {
+      // Local driver profile cache is still used when offline.
     }
   }
 }

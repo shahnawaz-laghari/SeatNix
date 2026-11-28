@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart' hide Text;
 
 import '../services/auth_service.dart';
+import '../services/role_store.dart';
 import '../widgets/localized_text.dart';
 import '../services/recent_emails.dart';
 import '../widgets/auth_style.dart';
+import '../widgets/role_selector.dart';
+import 'driver_screen.dart';
 import 'forgot_password_screen.dart';
-import 'home_screen.dart';
+import 'main_shell.dart';
 import 'email_verification_code_screen.dart';
 import 'signup_screen.dart';
 
@@ -14,10 +17,12 @@ class SignInScreen extends StatefulWidget {
     super.key,
     required this.authService,
     this.initialMessage,
+    this.role = AccountRole.passenger,
   });
 
   final AuthService authService;
   final String? initialMessage;
+  final AccountRole role;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -32,10 +37,12 @@ class _SignInScreenState extends State<SignInScreen> {
   List<String> _savedEmails = [];
   bool _obscurePassword = true;
   bool _isLoading = false;
+  late AccountRole _role;
 
   @override
   void initState() {
     super.initState();
+    _role = widget.role;
     final message = widget.initialMessage;
     if (message != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -65,7 +72,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final email = _emailController.text.trim();
     if (email.isEmpty) return 'Please enter your email';
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      return 'Please enter a valid email';
+      return 'Enter a valid email address, like name@example.com.';
     }
     if (_passwordController.text.isEmpty) return 'Please enter your password';
     return null;
@@ -85,10 +92,28 @@ class _SignInScreenState extends State<SignInScreen> {
         password: _passwordController.text,
       );
       await _recentEmails.add(_emailController.text);
+      // roleController was synced from Appwrite during signIn. The account is
+      // authoritative, so never let the selector override it here.
+      final actualRole = roleController.value;
+      if (actualRole != _role && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                actualRole == AccountRole.driver
+                    ? 'This account is registered as a driver.'
+                    : 'This account is registered as a passenger.',
+              ),
+            ),
+          ),
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => HomeScreen(authService: widget.authService),
+          builder: (_) => actualRole == AccountRole.driver
+              ? DriverScreen(authService: widget.authService)
+              : MainShell(authService: widget.authService),
         ),
       );
     } on EmailVerificationRequiredException catch (e) {
@@ -98,6 +123,7 @@ class _SignInScreenState extends State<SignInScreen> {
           builder: (_) => EmailVerificationCodeScreen(
             authService: widget.authService,
             userId: e.userId,
+            role: _role,
           ),
         ),
       );
@@ -112,7 +138,8 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _openSignUp() async {
     final result = await Navigator.of(context).push<SignUpResult>(
       MaterialPageRoute(
-        builder: (_) => SignUpScreen(authService: widget.authService),
+        builder: (_) =>
+            SignUpScreen(authService: widget.authService, role: _role),
       ),
     );
     if (result != null && mounted) {
@@ -153,49 +180,47 @@ class _SignInScreenState extends State<SignInScreen> {
                   children: [
                     SizedBox(height: 48),
                     Text(
-                      'Welcome back!',
+                      tr(
+                        _role == AccountRole.driver
+                            ? 'Driver sign in'
+                            : 'Welcome back!',
+                      ),
                       style: TextStyle(
                         color: primaryText(context),
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     SizedBox(height: 8),
                     Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           'Sign in below or ',
                           style: TextStyle(
-                            color: primaryText(context),
+                            color: mutedText(context),
                             fontSize: 15,
                           ),
                         ),
                         GestureDetector(
                           onTap: _openSignUp,
-                          child: IntrinsicWidth(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'create an account',
-                                  style: TextStyle(
-                                    color: primaryText(context),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Container(
-                                  height: 1.5,
-                                  color: primaryText(context),
-                                ),
-                              ],
+                          child: Text(
+                            'create an account',
+                            style: TextStyle(
+                              color: accentColor(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: 32),
+                    SizedBox(height: 24),
+                    RoleSelector(
+                      role: _role,
+                      onChanged: (role) => setState(() => _role = role),
+                    ),
+                    SizedBox(height: 28),
                     Text('Email', style: labelStyle),
                     SizedBox(height: 8),
                     RawAutocomplete<String>(
@@ -213,8 +238,12 @@ class _SignInScreenState extends State<SignInScreen> {
                         return Align(
                           alignment: AlignmentDirectional.topStart,
                           child: Material(
-                            elevation: 4,
-                            borderRadius: BorderRadius.circular(12),
+                            elevation: 0,
+                            color: cardBackground(context),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(color: dividerColor(context)),
+                            ),
                             clipBehavior: Clip.antiAlias,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -268,7 +297,9 @@ class _SignInScreenState extends State<SignInScreen> {
                                 }
                                 if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                                     .hasMatch(v)) {
-                                  return tr('Please enter a valid email');
+                                  return tr(
+                                    'Enter a valid email address, like name@example.com.',
+                                  );
                                 }
                                 return null;
                               },
@@ -333,7 +364,14 @@ class _SignInScreenState extends State<SignInScreen> {
                                 color: primaryText(context),
                               ),
                             )
-                          : Text('Sign In'),
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.login_rounded, size: 20),
+                                SizedBox(width: 8),
+                                Text('Sign In'),
+                              ],
+                            ),
                     ),
                     SizedBox(height: 20),
                     TextButton(
@@ -344,25 +382,13 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                         ),
                       ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: primaryText(context),
-                      ),
-                      child: IntrinsicWidth(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Forgot password?',
-                              style: TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            SizedBox(height: 2),
-                            Divider(
-                              height: 1.5,
-                              thickness: 1.5,
-                              color: primaryText(context),
-                            ),
-                          ],
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.lock_outline_rounded, size: 16),
+                          SizedBox(width: 6),
+                          Text('Forgot password?'),
+                        ],
                       ),
                     ),
                     SizedBox(height: 16),

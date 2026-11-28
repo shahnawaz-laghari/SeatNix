@@ -105,12 +105,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Widget _codeBox(int index) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: mutedText(context)),
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(appFieldRadius)),
+      borderSide: BorderSide.none,
     );
     return SizedBox(
-      width: 46,
+      width: double.infinity,
       height: 58,
       child: TextField(
         controller: _controllers[index],
@@ -134,11 +134,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         ),
         decoration: InputDecoration(
           counterText: '',
+          filled: true,
+          fillColor: subtleFill(context),
           contentPadding: EdgeInsets.symmetric(vertical: 14),
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(
-            borderSide: BorderSide(color: primaryText(context), width: 1.5),
+            borderSide: BorderSide(color: accentColor(context), width: 1.3),
           ),
         ),
       ),
@@ -164,13 +166,27 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 children: [
                   SizedBox(height: 16),
                   authBackButton(context),
-                  SizedBox(height: 32),
+                  SizedBox(height: 24),
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: accentColor(context).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(appCardRadius),
+                    ),
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      color: accentColor(context),
+                      size: 26,
+                    ),
+                  ),
+                  SizedBox(height: 20),
                   Text(
                     'Enter verification code',
                     style: TextStyle(
                       color: primaryText(context),
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   SizedBox(height: 8),
@@ -186,9 +202,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                   SizedBox(height: 32),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      for (var i = 0; i < _codeLength; i++) _codeBox(i),
+                      for (var i = 0; i < _codeLength; i++)
+                        Expanded(child: _codeBox(i)),
                     ],
                   ),
                   Spacer(),
@@ -218,20 +234,25 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                               color: primaryText(context),
                             ),
                           )
-                        : Text('Verify'),
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.verified_user_outlined, size: 20),
+                              SizedBox(width: 8),
+                              Text('Verify'),
+                            ],
+                          ),
                   ),
                   SizedBox(height: 20),
                   TextButton(
                     onPressed: _resendCode,
-                    style: TextButton.styleFrom(
-                      foregroundColor: primaryText(context),
-                    ),
-                    child: Text(
-                      'Resend code',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline,
-                      ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.refresh_rounded, size: 16),
+                        SizedBox(width: 6),
+                        Text('Resend code'),
+                      ],
                     ),
                   ),
                   SizedBox(height: 16),

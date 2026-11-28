@@ -113,8 +113,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     if (v.length < 3) {
                       return tr('Name must be at least 3 characters');
                     }
-                    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(v)) {
-                      return tr('Use only letters, numbers and underscores');
+                    if (!RegExp(
+                      r'^[\p{L}\p{N}_\s]+$',
+                      unicode: true,
+                    ).hasMatch(v)) {
+                      return tr(
+                        'Use only letters, numbers, spaces and underscores',
+                      );
                     }
                     return null;
                   },
@@ -163,10 +168,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   onPressed: _isSaving ? null : _save,
                   style: FilledButton.styleFrom(
                     backgroundColor: accentColor(context),
-                    foregroundColor: Colors.white,
-                    disabledForegroundColor: Colors.white.withValues(
-                      alpha: 0.8,
-                    ),
+                    foregroundColor: buttonTextColor(context),
+                    disabledForegroundColor: buttonTextColor(context)
+                        .withValues(alpha: 0.7),
                     disabledBackgroundColor: accentColor(context)
                         .withValues(alpha: 0.6),
                     padding: const EdgeInsets.symmetric(vertical: 18),
@@ -187,7 +191,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             color: primaryText(context),
                           ),
                         )
-                      : const Text('Save Changes'),
+                      : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.save_outlined, size: 20),
+                            SizedBox(width: 8),
+                            Text('Save Changes'),
+                          ],
+                        ),
                 ),
               ],
             ),

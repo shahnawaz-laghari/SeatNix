@@ -42,7 +42,7 @@ class _CustomerServiceScreenState extends State<CustomerServiceScreen> {
     });
     _messageController.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
+      if (!mounted || !_scrollController.hasClients) return;
       _scrollController.animateTo(
         _scrollController.position.maxScrollExtent,
         duration: const Duration(milliseconds: 250),
@@ -86,7 +86,6 @@ class _CustomerServiceScreenState extends State<CustomerServiceScreen> {
           border: fromUser
               ? null
               : Border.fromBorderSide(appCardBorder(context)),
-          boxShadow: fromUser ? null : appCardShadow(context),
         ),
         child: Text(
           message.text,
@@ -103,9 +102,8 @@ class _CustomerServiceScreenState extends State<CustomerServiceScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cardBackground(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(appCardRadius),
         border: Border.fromBorderSide(appCardBorder(context)),
-        boxShadow: appCardShadow(context),
       ),
       child: Row(
         textDirection: Directionality.of(context),
@@ -129,7 +127,7 @@ class _CustomerServiceScreenState extends State<CustomerServiceScreen> {
                   style: TextStyle(
                     color: primaryText(context),
                     fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),

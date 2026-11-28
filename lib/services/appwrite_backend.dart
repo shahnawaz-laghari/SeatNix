@@ -13,7 +13,12 @@ class AppwriteBackend {
   static final TablesDB tables = TablesDB(client);
   static final Storage storage = Storage(client);
 
+  /// Tests and offline demos can disable remote writes while keeping the
+  /// local cache fully functional.
+  static bool remoteDisabled = false;
+
   static bool get tripsConfigured =>
+      !remoteDisabled &&
       AppwriteConfig.databaseId.isNotEmpty &&
       AppwriteConfig.tripsTableId.isNotEmpty;
 }

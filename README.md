@@ -97,8 +97,28 @@ bucket, and platform configuration used by this project.
 
 ```bash
 flutter analyze       # static analysis
-flutter test          # 22 unit and widget tests
+flutter test          # unit, integration and system tests
+# Run a specific layer:
+flutter test test/*_unit_test.dart
+flutter test test/*_integration_test.dart test/main_shell_test.dart
+flutter test test/app_system_test.dart
 ```
+
+The suite is organised in three layers:
+
+- **Unit** (`*_unit_test.dart`, plus route/auth/trip/store tests): pure
+  functions and data models — fares, routes, timetables, JSON, translations,
+  error messages and role persistence.
+- **Integration** (`*_integration_test.dart` and screen-interaction tests):
+  how modules cooperate — payment → trip store → active journey, sign-up →
+  role → dashboard, notification selection → trip deletion, map ↔ home
+  route selection.
+- **System** (`app_system_test.dart`): the full passenger journey from sign-in
+  through seat selection, payment and e-ticket.
+
+`test/screenshot_test.dart` is a separate golden-image capture suite; it needs
+the PNG golden files under `screenshots/` to be generated first
+(`flutter test --update-goldens`).
 
 ## Security note
 

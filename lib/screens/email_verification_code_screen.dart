@@ -11,10 +11,12 @@ class EmailVerificationCodeScreen extends StatefulWidget {
     super.key,
     required this.authService,
     required this.userId,
+    this.role = AccountRole.passenger,
   });
 
   final AuthService authService;
   final String userId;
+  final AccountRole role;
 
   @override
   State<EmailVerificationCodeScreen> createState() =>
@@ -53,6 +55,7 @@ class _EmailVerificationCodeScreenState
           builder: (_) => SignInScreen(
             authService: widget.authService,
             initialMessage: 'Email verified. You can now sign in.',
+            role: widget.role,
           ),
         ),
         (route) => false,
@@ -130,7 +133,14 @@ class _EmailVerificationCodeScreenState
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text('Verify email'),
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.mark_email_read_outlined, size: 20),
+                          SizedBox(width: 8),
+                          Text('Verify email'),
+                        ],
+                      ),
               ),
               const SizedBox(height: 16),
               Text(

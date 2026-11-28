@@ -9,13 +9,16 @@ class ErrorNotifier {
 
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  static bool _initialized = false;
+  static Future<void>? _initializing;
   static bool _pushEnabled = true;
+  static int _nextNotificationId = 1;
 
   static void setPushEnabled(bool enabled) => _pushEnabled = enabled;
 
-  static Future<void> initialize() async {
-    if (_initialized || kIsWeb) return;
+  static Future<void> initialize() => _initializing ??= _initializeOnce();
+
+  static Future<void> _initializeOnce() async {
+    if (kIsWeb) return;
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -31,7 +34,11 @@ class ErrorNotifier {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
-    _initialized = true;
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: true, badge: true, sound: true);
   }
 
   static Future<void> showAuthError(String message) async {
@@ -39,7 +46,7 @@ class ErrorNotifier {
     try {
       await initialize();
       await _plugin.show(
-        id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+        id: _nextNotificationId++,
         title: 'SeatNix sign-in',
         body: message,
         notificationDetails: const NotificationDetails(

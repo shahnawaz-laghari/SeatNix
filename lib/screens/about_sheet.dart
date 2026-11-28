@@ -54,14 +54,7 @@ class _AboutSheetState extends State<AboutSheet> {
         height: MediaQuery.sizeOf(context).height * 0.86,
         decoration: BoxDecoration(
           color: cardBackground(context),
-          borderRadius: const BorderRadius.all(Radius.circular(28)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.max,
@@ -88,7 +81,7 @@ class _AboutSheetState extends State<AboutSheet> {
                         style: TextStyle(
                           color: text,
                           fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -105,16 +98,7 @@ class _AboutSheetState extends State<AboutSheet> {
               margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    accentColor(context),
-                    isDarkMode(context)
-                        ? Color.lerp(accentColor(context), Colors.black, 0.12)!
-                        : Color.lerp(accentColor(context), Colors.white, 0.25)!,
-                  ],
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                ),
+                color: accentColor(context),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -173,7 +157,7 @@ class _AboutSheetState extends State<AboutSheet> {
                       style: TextStyle(
                         color: buttonTextColor(context),
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -249,7 +233,7 @@ class _AboutSheetState extends State<AboutSheet> {
                       ),
                       textStyle: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     child: Row(
@@ -294,7 +278,7 @@ class _AboutPage extends StatelessWidget {
             style: TextStyle(
               color: text,
               fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -375,7 +359,7 @@ class _TeamPage extends StatelessWidget {
             style: TextStyle(
               color: text,
               fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -390,12 +374,9 @@ class _TeamPage extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDarkMode(context)
-                      ? const Color(0xFF262C2F)
-                      : const Color(0xFFF5F7F6),
-                  borderRadius: BorderRadius.circular(16),
+                  color: subtleFill(context),
+                  borderRadius: BorderRadius.circular(appCardRadius),
                   border: Border.fromBorderSide(appCardBorder(context)),
-                  boxShadow: appCardShadow(context),
                 ),
                 child: Row(
                   textDirection: Directionality.of(context),
@@ -408,7 +389,7 @@ class _TeamPage extends StatelessWidget {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -422,7 +403,7 @@ class _TeamPage extends StatelessWidget {
                             style: TextStyle(
                               color: text,
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -466,7 +447,7 @@ class _WhyPage extends StatelessWidget {
             style: TextStyle(
               color: text,
               fontSize: 17,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -544,7 +525,7 @@ class _InfoCard extends StatelessWidget {
                   style: TextStyle(
                     color: text,
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
