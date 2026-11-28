@@ -120,12 +120,6 @@ The suite is organised in three layers:
 the PNG golden files under `screenshots/` to be generated first
 (`flutter test --update-goldens`).
 
-## Security note
-
-Any credentials that were shared in chat or committed previously should be
-considered exposed. Revoke and replace them in Appwrite and Safepay before
-using those accounts in production.
-
 ## License
 
 Private project. No license is granted for reuse or redistribution.
